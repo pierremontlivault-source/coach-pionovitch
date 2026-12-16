@@ -1,0 +1,14 @@
+{
+  "rules": {
+    "games": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('host').val() === auth.uid || data.child('guest').val() === auth.uid || (!data.child('guest').exists() && newData.child('guest').val() === auth.uid) || data.child('created').val() < now - 43200000)",
+        ".validate": "!newData.exists() || (newData.child('host').isString() && newData.child('created').isNumber())",
+        "hostName": { ".validate": "newData.isString() && newData.val().length <= 16" },
+        "guestName": { ".validate": "newData.isString() && newData.val().length <= 16" },
+        "moves": { "$i": { ".validate": "newData.isString() && newData.val().length <= 5" } }
+      }
+    }
+  }
+}
