@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name=viewport content="width=device-width,initial-scale=1">
+<title>Coach Pionovitch</title>
+<style>
+/*__CG_CSS__*/
+:root{
+  --bg:#1E1A16; --bg2:#2A241E; --card:#F4ECD8; --card2:#E9DDC2; --ink:#2A1E16; --muted:#8A7B66;
+  --gold:#E9C46A; --gold-d:#B8902F; --green:#3E5B46; --red:#C8453A; --cream:#FBF6EA;
+  --serif:'Playfair Display',Georgia,serif; --sans:'Bricolage Grotesque',system-ui,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--cream);font-family:var(--sans);overscroll-behavior:none}
+body{background:radial-gradient(120% 70% at 50% 0%,#3A2F24 0%,var(--bg) 60%) fixed}
+button{font-family:inherit;cursor:pointer;border:0}
+.screen{display:none;min-height:100%;flex-direction:column;padding:14px 14px 18px;max-width:560px;margin:0 auto}
+.screen.on{display:flex}
+h1,h2,h3{font-family:var(--serif);margin:0}
+.muted{color:var(--muted)}
+
+/* Coach */
+.coach{display:block;transform-origin:50% 90%}
+.coach svg{width:100%;height:100%;display:block}
+.anim-jump{animation:jump .7s cubic-bezier(.3,1.6,.5,1) 2}
+.anim-nod{animation:nod .5s ease 1}
+.anim-tilt{animation:tilt 1s ease 1}
+.anim-shake{animation:shake .45s linear 2}
+.anim-faint{animation:faint 1.6s ease forwards}
+@keyframes jump{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-18%) scale(1.06)}}
+@keyframes nod{0%,100%{transform:rotate(0)}30%{transform:rotate(-6deg)}60%{transform:rotate(4deg)}}
+@keyframes tilt{0%,100%{transform:rotate(0)}30%,70%{transform:rotate(12deg)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6%)}40%{transform:translateX(6%)}60%{transform:translateX(-4%)}80%{transform:translateX(4%)}}
+@keyframes faint{0%{transform:rotate(0)}25%{transform:rotate(-8deg) translateY(-6%)}60%{transform:rotate(80deg) translateY(10%)}75%{transform:rotate(70deg) translateY(8%)}100%{transform:rotate(0) translateY(0)}}
+.sweat{animation:drip 1.2s ease-in infinite}
+@keyframes drip{0%{transform:translateY(0);opacity:1}100%{transform:translateY(14px);opacity:0}}
+.tear{stroke-dasharray:60;animation:tear 1s linear infinite}
+@keyframes tear{from{stroke-dashoffset:60}to{stroke-dashoffset:0}}
+
+.bubble{position:relative;background:var(--card);color:var(--ink);border-radius:16px;padding:12px 14px;font-size:15.5px;line-height:1.35;min-height:48px;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.bubble b{font-weight:700}
+
+/* Accueil */
+#home{justify-content:flex-start;gap:14px}
+.brand{text-align:center;margin-top:6px}
+.brand h1{font-size:30px;color:var(--gold);letter-spacing:.5px;line-height:1.05}
+.brand p{margin:4px 0 0;color:#CDBFA6;font-size:14px}
+.homeHero{display:flex;flex-direction:column;align-items:center;gap:8px}
+#homeCoach{width:170px;height:196px}
+#homeBubble{width:100%}
+#homeBubble:before{content:"";position:absolute;top:-10px;left:50%;margin-left:-10px;border:10px solid transparent;border-top:0;border-bottom-color:var(--card)}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px 16px;border-radius:14px;font-size:16.5px;font-weight:700;background:var(--gold);color:var(--ink);box-shadow:0 4px 0 var(--gold-d);transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--gold-d)}
+.btn.alt{background:var(--card);box-shadow:0 4px 0 #BDAE8E}
+.btn.dark{background:var(--bg2);color:var(--cream);box-shadow:0 4px 0 #120F0C;border:1px solid #3E352B}
+.btn small{font-weight:500;opacity:.75}
+.btnRow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ico{width:22px;height:22px;flex:none}
+.section-t{font-family:var(--serif);font-size:18px;color:var(--gold);margin:6px 2px 0}
+.list{display:flex;flex-direction:column;gap:8px}
+.gameCard{display:flex;align-items:center;gap:10px;background:var(--bg2);border:1px solid #3E352B;border-radius:12px;padding:10px 12px;text-align:left;color:var(--cream);width:100%}
+.gameCard .t{flex:1;min-width:0}
+.gameCard .n{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gameCard .d{font-size:12.5px;color:#B5A68D}
+.res{font-weight:800;font-size:13px;padding:4px 8px;border-radius:8px;background:#3E352B;flex:none}
+.res.win{background:#3E5B46;color:#CFE8C2}.res.loss{background:#5B3530;color:#F3C9C2}
+.topbar{display:flex;align-items:center;gap:8px;min-height:40px}
+.topbar h2{flex:1;font-size:19px;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconBtn{width:40px;height:40px;border-radius:12px;background:var(--bg2);color:var(--cream);display:grid;place-items:center;font-size:19px;border:1px solid #3E352B;flex:none}
+.iconBtn.on{background:var(--gold);color:var(--ink)}
+
+/* Import */
+textarea,input[type=text]{width:100%;background:var(--cream);color:var(--ink);border:2px solid #CDBFA6;border-radius:12px;padding:12px;font:15px var(--sans);outline:none}
+textarea{min-height:190px;resize:vertical;font-size:13.5px}
+.seg{display:flex;background:var(--bg2);border-radius:12px;padding:4px;gap:4px;border:1px solid #3E352B}
+.seg button{flex:1;padding:10px 6px;border-radius:9px;background:transparent;color:#CDBFA6;font-weight:700;font-size:14px}
+.seg button.on{background:var(--card);color:var(--ink)}
+.panel{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.msg{font-size:14px;color:#E9B8A8;min-height:18px}
+label.lbl{font-size:14px;color:#CDBFA6;font-weight:600}
+
+/* Progression */
+#progress{justify-content:center;align-items:center;gap:16px;text-align:center}
+#progCoach{width:180px;height:207px}
+.bar{width:100%;height:16px;border-radius:10px;background:var(--bg2);overflow:hidden;border:1px solid #3E352B}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold-d),var(--gold));transition:width .25s}
+
+/* Revue */
+#review{padding:8px 10px 10px;gap:6px}
+.player{display:flex;align-items:center;gap:8px;font-size:14px;padding:2px 4px}
+.player .dot{width:14px;height:14px;border-radius:4px;border:1px solid #8A7B66}
+.player .nm{flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.player .acc{font-size:12.5px;background:var(--bg2);padding:2px 8px;border-radius:8px;color:var(--gold)}
+.boardRow{display:flex;gap:6px;align-items:stretch}
+#evalBar{width:16px;border-radius:4px;background:#2C2622;position:relative;overflow:hidden;flex:none}
+#evalFill{position:absolute;left:0;right:0;bottom:0;background:#F4F0E6;transition:height .35s}
+#evalBar.flip #evalFill{bottom:auto;top:0}
+#evalNum{position:absolute;left:0;right:0;font-size:9px;font-weight:800;text-align:center;z-index:2;color:#2A1E16;bottom:3px}
+#evalNum.top{bottom:auto;top:3px;color:#F4F0E6}
+#boardBox{flex:1;position:relative}
+#board{width:100%;aspect-ratio:1/1;position:relative;border-radius:4px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+#board.shakeB{animation:shake .4s linear 2}
+.cg-wrap coords{font-weight:700;font-family:var(--sans)}
+.cg-wrap coords.ranks{left:2px}
+.cg-wrap coords coord{color:rgba(60,40,20,.75)!important}
+cg-board square.last-move{background-color:rgba(233,196,106,.45)}
+cg-board square.check{background:radial-gradient(ellipse at center,rgba(255,0,0,1) 0%,rgba(231,0,0,1) 25%,rgba(169,0,0,0) 89%,rgba(158,0,0,0) 100%)}
+.coachCard{position:relative;z-index:45;display:flex;gap:8px;align-items:flex-start;min-height:104px}
+#revCoach{width:86px;height:99px;flex:none}
+.coachCol{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
+#revBubble{font-size:14.5px;padding:9px 12px;min-height:56px}
+#revBubble:before{content:"";position:absolute;left:-9px;top:18px;border:9px solid transparent;border-left:0;border-right-color:var(--card)}
+.badgeRow{display:flex;align-items:center;gap:8px;min-height:24px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:14px;animation:pop .35s cubic-bezier(.3,1.7,.5,1)}
+.badge .s{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 4px;border-radius:12px;color:#fff;font-size:13px;font-weight:900;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+#revBest{font-size:12.5px;color:#CDBFA6;margin-left:auto;white-space:nowrap}
+#movesStrip{position:relative;display:flex;gap:4px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
+#movesStrip::-webkit-scrollbar{display:none}
+.mv{flex:none;display:flex;align-items:center;gap:4px;padding:5px 8px;border-radius:8px;background:var(--bg2);color:var(--cream);font-size:13.5px;font-weight:600;border:1px solid transparent}
+.mv .no{color:var(--muted);font-weight:500}
+.mv i{width:8px;height:8px;border-radius:50%;font-style:normal}
+.mv.cur{border-color:var(--gold);background:#3A3027}
+#graph{position:relative;height:58px;border-radius:10px;overflow:hidden;background:#2C2622;border:1px solid #3E352B}
+#graph svg{position:absolute;inset:0;width:100%;height:100%}
+#graph .mk{position:absolute;width:8px;height:8px;border-radius:50%;margin:-4px 0 0 -4px;border:1.5px solid #1E1A16}
+#graph .cur{position:absolute;top:0;bottom:0;width:2px;background:var(--gold);margin-left:-1px}
+.nav{display:grid;grid-template-columns:1fr 1fr 1.4fr 1fr;gap:8px}
+.nav button{height:50px;border-radius:12px;background:var(--bg2);color:var(--cream);font-size:22px;border:1px solid #3E352B}
+.nav button.main{background:var(--gold);color:var(--ink);box-shadow:0 3px 0 var(--gold-d);border:0}
+.nav button:active{transform:translateY(2px)}
+
+/* Bilan */
+#summary{gap:12px}
+.sumHead{display:flex;gap:10px;align-items:flex-end}
+#sumCoach{width:110px;height:127px;flex:none}
+#sumBubble:before{content:"";position:absolute;left:-9px;bottom:22px;border:9px solid transparent;border-left:0;border-right-color:var(--card)}
+.accRow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.accBox{background:var(--bg2);border:1px solid #3E352B;border-radius:14px;padding:10px;text-align:center}
+.accBox .v{font-family:var(--serif);font-size:32px;color:var(--gold);font-weight:800}
+.accBox .l{font-size:13px;color:#CDBFA6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.sum{width:100%;border-collapse:collapse;font-size:14.5px}
+table.sum td{padding:6px 4px;border-bottom:1px solid #3E352B}
+table.sum td.c{text-align:center;font-weight:800;width:64px}
+table.sum th{font-size:12px;color:var(--muted);font-weight:600;padding:4px}
+
+/* Réglages */
+.overlay{position:fixed;inset:0;background:rgba(10,8,6,.7);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.overlay.on{display:flex}
+.sheet{background:var(--card);color:var(--ink);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px 24px;display:flex;flex-direction:column;gap:14px;animation:up .25s ease}
+@keyframes up{from{transform:translateY(40%);opacity:0}}
+.sheet h3{font-size:22px}
+.sheet .seg{background:var(--card2);border-color:#CDBFA6}
+.sheet .seg button{color:#6B5B45}
+.sheet .seg button.on{background:var(--ink);color:var(--cream)}
+.sheet p.h{margin:-8px 0 0;font-size:13px;color:#7A6A52}
+.sheet p.h.warn{color:#B0281C;font-weight:700}
+.seg.grid2{display:grid;grid-template-columns:1fr 1fr}
+.sheet .seg button.xtr{color:#B0281C}
+.sheet .seg button.xtr.on{background:#B0281C;color:#fff}
+/* Carrière */
+.btn.career{background:linear-gradient(135deg,#9B4DCA,#6A2C91);color:#fff;box-shadow:0 4px 0 #4A1D66;flex-direction:column;gap:2px}
+.btn.career small{font-size:12.5px}
+.linkBtn{background:none;color:var(--muted);font-size:13px;text-decoration:underline;padding:10px;margin-top:6px}
+select{width:100%;background:var(--cream);color:var(--ink);border:2px solid #CDBFA6;border-radius:12px;padding:11px;font:15px var(--sans)}
+.cnAvatar{width:120px;height:120px;margin:6px auto 0}
+.cnAvatar svg,.hubAv svg{width:100%;height:100%;display:block}
+.cnRow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:8px 12px;border-radius:10px;background:var(--bg2);color:var(--cream);border:2px solid #3E352B;font-weight:600;font-size:14px}
+.chip i{display:block;width:22px;height:22px;border-radius:50%}
+.chip.on{border-color:var(--gold);background:#3A3027}
+.chips.coupes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.chips.coupes .chip{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 4px}.chip .mini{display:block;width:54px;height:54px}.chip .mini svg{width:100%;height:100%;display:block}.chip small{font-size:12px}
+.hubCard{display:flex;gap:12px;align-items:center;background:var(--bg2);border:1px solid #3E352B;border-radius:16px;padding:12px;margin-top:4px}
+.hubAv{width:78px;height:78px;flex:none}
+.hubInfo{min-width:0;flex:1}
+.hubName{font-family:var(--serif);font-size:19px;font-weight:800;color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.titre{display:inline-block;background:var(--gold);color:var(--ink);font-family:var(--sans);font-size:12px;font-weight:800;padding:2px 6px;border-radius:6px;margin-right:6px;vertical-align:3px}
+.hubSub{font-size:12.5px;color:#B5A68D}
+.hubElo{font-size:14px;color:#CDBFA6;margin:2px 0}
+.hubElo b{font-family:var(--serif);font-size:26px;color:var(--gold)}
+.hubCoachRow{display:flex;gap:8px;align-items:center;margin:10px 0 6px}
+#hubCoach{width:70px;height:81px;flex:none}
+#hubBubble{flex:1;font-size:14px}
+.hubLevel{font-size:13.5px;color:#CDBFA6;margin:0 2px 10px}
+.hubLevel b{color:var(--gold)}
+.tCard{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--bg2);border:1px solid #3E352B;border-radius:12px;padding:10px 12px;color:var(--cream)}
+.tCard .em{font-size:24px;width:30px;text-align:center;flex:none}
+.tCard .t{flex:1;min-width:0}
+.tCard .n{font-weight:700;font-size:15px}
+.tCard .d{font-size:12px;color:#B5A68D}
+.tCard .typ{font-size:11px;font-weight:800;padding:3px 7px;border-radius:7px;background:#3E352B;color:#CDBFA6;flex:none}
+.tCard .typ.maj{background:#5A3F7A;color:#E9D5FF}
+.tCard.lock{opacity:.5}
+.tCard:disabled:not(.lock){opacity:.6}
+.tCard.cur{border-color:var(--gold);background:#3A3027}
+.tCard .go{color:var(--gold);font-size:20px}
+.tourHead{display:flex;gap:10px;align-items:center;margin:6px 0 10px}
+.tourHead .em{font-size:34px}
+.tourHead .n{font-family:var(--serif);font-size:19px;color:var(--gold);font-weight:800}
+.tourHead .d{font-size:12.5px;color:#B5A68D}
+.oppCard{background:var(--card);color:var(--ink);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:4px;text-align:center}
+.oppCard .d{font-size:12.5px;color:#7A6A52}
+.oppCard .n{font-family:var(--serif);font-size:21px;font-weight:800}
+.oppCard .e{font-size:13.5px;color:#7A6A52;margin-bottom:8px}
+.tourEnd{background:var(--card);color:var(--ink);border-radius:16px;padding:14px;line-height:1.6;font-size:15px;text-align:center}
+.tourTable tr.me td{color:var(--gold);font-weight:800}
+.tourTable td{text-align:center}
+.tourTable td:nth-child(2){text-align:left}
+.resRow{display:flex;align-items:center;gap:10px;background:var(--bg2);border-radius:10px;padding:8px 10px;font-size:14px}
+.resRow .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.resRow .sc{font-weight:800;width:22px;text-align:center}
+.resRow .sc.w{color:#9ED68A}.resRow .sc.l{color:#F08A7E}
+.resRow .dl{font-size:12.5px;color:#B5A68D}
+.sheet .resRow{background:var(--card2)}
+.sheet .resRow .dl{color:#7A6A52}
+#careerGame{padding:8px 10px 14px;gap:6px}
+.gStep{text-align:center;font-weight:800;color:var(--gold);font-size:14px;letter-spacing:.3px}
+.cEval{width:14px;border-radius:4px;background:#2C2622;position:relative;overflow:hidden;flex:none}
+.cEvalFill{position:absolute;left:0;right:0;bottom:0;background:#F4F0E6;transition:height .5s}
+.cEval.flip .cEvalFill{bottom:auto;top:0}
+.gBoardBox{flex:1}
+#gBoard{width:100%;aspect-ratio:1/1;position:relative;border-radius:4px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+#gBoard.shakeB{animation:shake .4s linear 2}
+.gCoachCard{min-height:80px}
+#gCoach{width:70px;height:81px;flex:none}
+#gBubble{font-size:14px;padding:8px 11px;min-height:48px}
+#gBubble:before{content:"";position:absolute;left:-9px;top:16px;border:9px solid transparent;border-left:0;border-right-color:var(--card)}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
+.cand{padding:13px 6px;border-radius:12px;background:var(--card);color:var(--ink);font-size:18px;font-weight:800;box-shadow:0 4px 0 #BDAE8E;display:flex;align-items:center;justify-content:center;gap:6px}
+.cand.sel{background:var(--gold);box-shadow:0 4px 0 var(--gold-d)}
+.cand:disabled{opacity:.75}
+.cand.bestC{outline:3px solid #7DB343;opacity:1}
+.cand .s,.crMoves .s{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 4px;border-radius:11px;color:#fff;font-size:11.5px;font-weight:900}
+.confirm{display:flex;align-items:center;gap:8px;margin-top:4px}
+.confirm span{flex:1;font-size:15px}
+.confirm .btn{width:auto;padding:12px 14px}
+#gActions>.btn{margin-top:4px}
+.sheet.center{text-align:center;align-items:stretch}
+.crTitle{font-size:28px}
+.crTitle.victoire{color:#3E7B2E}.crTitle.defaite{color:#B0281C}.crTitle.nulle{color:#7A6A52}
+#crElo{display:flex;flex-direction:column;gap:6px;font-size:15px}
+#crElo .up{color:#3E7B2E;font-weight:800}#crElo .down{color:#B0281C;font-weight:800}
+.crMoves{display:flex;gap:4px;justify-content:center;align-items:center;flex-wrap:wrap;font-size:13.5px}
+/* Revue des moments clés */
+#careerReview{padding:8px 10px 18px;gap:8px}
+#rvBoard{width:100%;aspect-ratio:1/1;position:relative;border-radius:4px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.rvNav{display:grid;grid-template-columns:56px 1fr 56px;gap:8px}
+.rvNav .btn{padding:11px 6px}
+.rvNav .btn:disabled{opacity:.35}
+.cand .toi{font-style:normal;font-size:10.5px;font-weight:800;background:#2A241E;color:var(--gold);padding:2px 5px;border-radius:6px}
+.rvText{background:var(--card);color:var(--ink);border-radius:14px;padding:12px 14px;font-size:14.5px;line-height:1.5}
+.rvText p{margin:6px 0}
+.rvHead{font-weight:800;font-size:15.5px;display:flex;align-items:center;gap:6px}
+.rvHead .s{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 4px;border-radius:12px;color:#fff;font-size:12px;font-weight:900}
+.rvLine{font-size:13px;color:#6A5A44;font-style:italic}
+.rvWhy{background:#EFE6D2;border-radius:10px;padding:8px 10px}
+.rvBest{background:#E3EED6;border-radius:10px;padding:8px 10px}
+.resRow.rvOk{cursor:pointer}
+.resRow .rvIc{font-size:14px}
+/* Histoire : journal et conférence de presse */
+#newsOv{align-items:center;justify-content:center;padding:14px}
+.paper{background:#F3ECDC;color:#1E1A16;max-width:420px;width:100%;max-height:92vh;overflow:auto;padding:14px 16px 16px;box-shadow:0 20px 60px rgba(0,0,0,.6);font-family:Georgia,'Times New Roman',serif;transform:rotate(-1.2deg)}
+#newsOv.on .paper{animation:paperIn .8s cubic-bezier(.2,.9,.3,1.15)}
+@keyframes paperIn{0%{transform:rotate(-600deg) scale(.08);opacity:0}70%{opacity:1}100%{transform:rotate(-1.2deg) scale(1);opacity:1}}
+.pMast{font-family:var(--serif);font-weight:800;font-size:25px;text-align:center;border-bottom:3px double #1E1A16;padding-bottom:4px}
+.pDate{display:flex;justify-content:space-between;font-size:10.5px;text-transform:uppercase;letter-spacing:.8px;border-bottom:1px solid #1E1A16;padding:3px 0;margin-bottom:8px}
+.pTitre{font-family:var(--serif);font-size:26px;line-height:1.08;margin:6px 0;text-align:center;color:#1E1A16}
+.pSous{text-align:center;font-style:italic;font-size:14.5px;margin-bottom:10px}
+.pPhotos{display:flex;gap:10px;justify-content:center;margin:6px 0 10px}
+.pPhoto{margin:0;text-align:center;flex:0 1 130px}
+.pImg{filter:grayscale(1) sepia(.35) contrast(1.05);border:2px solid #1E1A16;background:#ddd;aspect-ratio:1/1}
+.pImg svg{width:100%;height:100%;display:block}
+.pImg.sm{width:54px;flex:none}
+.pPhoto figcaption{font-size:11.5px;font-style:italic;margin-top:3px}
+.pTexte{font-size:14.5px;line-height:1.5;text-align:justify;margin:0 0 12px}
+.pTexte::first-letter{font-family:var(--serif);font-size:36px;float:left;line-height:.85;margin:3px 5px 0 0;font-weight:800}
+.pQuotes{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.pQuote{display:flex;gap:10px;align-items:flex-start;border-top:1px solid #BFB39B;padding-top:8px;font-size:14px}
+.pQuote span{font-size:11.5px;color:#6A5A44}
+.pQuote p{margin:3px 0 0;font-style:italic}
+.sheet.press{gap:10px}
+.prHead{font-family:var(--serif);font-size:20px;font-weight:800}
+.prEv,.prJourn{color:#7A6A52;font-size:13px;margin-top:-6px}
+.prTxt{margin:0}
+.prQ{font-family:var(--serif);font-size:18px;font-weight:700;line-height:1.3}
+.prAns{display:flex;flex-direction:column;gap:8px}
+.prA{text-align:left;padding:11px 12px;border-radius:12px;background:var(--card2);color:var(--ink);font-size:14.5px;line-height:1.35;display:flex;gap:8px;align-items:flex-start}
+.prA:before{flex:none;font-size:17px}
+.prA.humble:before{content:"🙂"}.prA.confiant:before{content:"😎"}.prA.provoc:before{content:"😈"}
+.prMine{font-style:italic;font-size:15px;font-weight:600}
+.prReact{margin:0;color:#5A4A36;font-size:14px}
+.prCoach{display:flex;gap:8px;align-items:center}
+.coach.sm{width:58px;height:67px;flex:none}
+.prCoach .bubble{font-size:14px;flex:1}
+.rivalTag{display:inline-block;background:#C8453A;color:#fff;font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:7px;margin:0 auto 2px}
+.oppAv{width:64px;height:64px;margin:2px auto}
+.oppAv svg{width:100%;height:100%;display:block}
+/* Couleur de l'échiquier */
+body.bd-vert cg-board{background-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA4IDgnIHNoYXBlLXJlbmRlcmluZz0nY3Jpc3BFZGdlcyc+PHJlY3Qgd2lkdGg9JzgnIGhlaWdodD0nOCcgZmlsbD0nI0VFRUVEMicvPjxnIGZpbGw9JyM3Njk2NTYnPjxyZWN0IHg9JzEnIHk9JzAnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSczJyB5PScwJyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nNScgeT0nMCcgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzcnIHk9JzAnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PScwJyB5PScxJyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nMicgeT0nMScgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzQnIHk9JzEnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSc2JyB5PScxJyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nMScgeT0nMicgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzMnIHk9JzInIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSc1JyB5PScyJyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nNycgeT0nMicgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzAnIHk9JzMnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PScyJyB5PSczJyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nNCcgeT0nMycgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzYnIHk9JzMnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PScxJyB5PSc0JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nMycgeT0nNCcgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzUnIHk9JzQnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSc3JyB5PSc0JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nMCcgeT0nNScgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzInIHk9JzUnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSc0JyB5PSc1JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nNicgeT0nNScgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzEnIHk9JzYnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSczJyB5PSc2JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nNScgeT0nNicgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzcnIHk9JzYnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PScwJyB5PSc3JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nMicgeT0nNycgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzQnIHk9JzcnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSc2JyB5PSc3JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PC9nPjwvc3ZnPg==") !important}
+body.bd-bleu cg-board{background-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA4IDgnIHNoYXBlLXJlbmRlcmluZz0nY3Jpc3BFZGdlcyc+PHJlY3Qgd2lkdGg9JzgnIGhlaWdodD0nOCcgZmlsbD0nI0RFRTNFNicvPjxnIGZpbGw9JyM4Q0EyQUQnPjxyZWN0IHg9JzEnIHk9JzAnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSczJyB5PScwJyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nNScgeT0nMCcgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzcnIHk9JzAnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PScwJyB5PScxJyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nMicgeT0nMScgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzQnIHk9JzEnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSc2JyB5PScxJyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nMScgeT0nMicgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzMnIHk9JzInIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSc1JyB5PScyJyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nNycgeT0nMicgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzAnIHk9JzMnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PScyJyB5PSczJyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nNCcgeT0nMycgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzYnIHk9JzMnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PScxJyB5PSc0JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nMycgeT0nNCcgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzUnIHk9JzQnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSc3JyB5PSc0JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nMCcgeT0nNScgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzInIHk9JzUnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSc0JyB5PSc1JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nNicgeT0nNScgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzEnIHk9JzYnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSczJyB5PSc2JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nNScgeT0nNicgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzcnIHk9JzYnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PScwJyB5PSc3JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nMicgeT0nNycgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzQnIHk9JzcnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSc2JyB5PSc3JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PC9nPjwvc3ZnPg==") !important}
+body.bd-gris cg-board{background-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA4IDgnIHNoYXBlLXJlbmRlcmluZz0nY3Jpc3BFZGdlcyc+PHJlY3Qgd2lkdGg9JzgnIGhlaWdodD0nOCcgZmlsbD0nI0UwRTBFMCcvPjxnIGZpbGw9JyM5QTlBOUEnPjxyZWN0IHg9JzEnIHk9JzAnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSczJyB5PScwJyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nNScgeT0nMCcgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzcnIHk9JzAnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PScwJyB5PScxJyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nMicgeT0nMScgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzQnIHk9JzEnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSc2JyB5PScxJyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nMScgeT0nMicgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzMnIHk9JzInIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSc1JyB5PScyJyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nNycgeT0nMicgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzAnIHk9JzMnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PScyJyB5PSczJyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nNCcgeT0nMycgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzYnIHk9JzMnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PScxJyB5PSc0JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nMycgeT0nNCcgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzUnIHk9JzQnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSc3JyB5PSc0JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nMCcgeT0nNScgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzInIHk9JzUnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSc0JyB5PSc1JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nNicgeT0nNScgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzEnIHk9JzYnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSczJyB5PSc2JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nNScgeT0nNicgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzcnIHk9JzYnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PScwJyB5PSc3JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PHJlY3QgeD0nMicgeT0nNycgd2lkdGg9JzEnIGhlaWdodD0nMScvPjxyZWN0IHg9JzQnIHk9JzcnIHdpZHRoPScxJyBoZWlnaHQ9JzEnLz48cmVjdCB4PSc2JyB5PSc3JyB3aWR0aD0nMScgaGVpZ2h0PScxJy8+PC9nPjwvc3ZnPg==") !important}
+.seg.boards button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12.5px}
+.sw{display:block;width:26px;height:26px;border-radius:5px}
+.sw.brun{background:linear-gradient(45deg,#B58863 25%,#F0D9B5 25% 50%,#B58863 50% 75%,#F0D9B5 75%);background-size:13px 13px}
+.sw.vert{background:linear-gradient(45deg,#769656 25%,#EEEED2 25% 50%,#769656 50% 75%,#EEEED2 75%);background-size:13px 13px}
+.sw.bleu{background:linear-gradient(45deg,#8CA2AD 25%,#DEE3E6 25% 50%,#8CA2AD 50% 75%,#DEE3E6 75%);background-size:13px 13px}
+.sw.gris{background:linear-gradient(45deg,#9A9A9A 25%,#E0E0E0 25% 50%,#9A9A9A 50% 75%,#E0E0E0 75%);background-size:13px 13px}
+.oppSay{display:none;align-self:flex-start;max-width:85%;background:#F4F0E6;color:#2A241E;border-radius:4px 14px 14px 14px;padding:8px 12px;font-size:14.5px;font-style:italic;box-shadow:0 3px 10px rgba(0,0,0,.35);animation:popIn .35s ease-out}
+.oppSay.on{display:block}
+.player .flag{margin-left:6px;font-size:16px;animation:popIn .4s ease-out}
+@keyframes popIn{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+#darkFx{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:39}
+#darkFx.on{animation:dark 2.6s ease forwards}
+@keyframes dark{0%{opacity:0}6%{opacity:.85}9%{opacity:.2;background:#fff}12%{opacity:.85;background:#000}70%{opacity:.75}100%{opacity:0}}
+.heart{animation:beat .8s ease-in-out infinite;transform-origin:168px 48px}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+.steam{animation:steam .9s ease-in-out infinite alternate;transform-origin:50% 60%}
+@keyframes steam{from{opacity:.4;transform:translateY(4px) scale(.9)}to{opacity:.95;transform:translateY(-4px) scale(1.05)}}
+.sheet .lbl{color:var(--ink)}
+.sheet .foot{font-size:12px;color:#7A6A52;line-height:1.4}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--card);color:var(--ink);padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;box-shadow:0 6px 20px rgba(0,0,0,.4);display:none;max-width:90%}
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+
+<section class="screen on" id="home">
+  <div style="display:flex;justify-content:flex-end"><button class="iconBtn" id="btnReglages" aria-label="Réglages">⚙</button></div>
+  <div class="brand"><h1>Coach Pionovitch</h1><p>Analyse tes parties d'échecs… avec un vieux maître sans pitié</p></div>
+  <div class="homeHero"><div class="coach" id="homeCoach"></div><div class="bubble" id="homeBubble"></div></div>
+  <button class="btn" id="btnPgn">📋 Coller une partie <small>(PGN)</small></button>
+  <div class="btnRow">
+    <button class="btn alt" id="btnLichess">Lichess</button>
+    <button class="btn alt" id="btnChesscom">Chess.com</button>
+  </div>
+  <button class="btn career" id="btnCareer">🏆 Mode carrière <small>de ton club au titre mondial</small></button>
+  <button class="btn dark" id="btnExemple">⭐ Partie d'exemple <small>(Morphy, 1858)</small></button>
+  <div id="historyBox" style="display:none">
+    <h3 class="section-t">Mes analyses</h3>
+    <div class="list" id="historyList"></div>
+  </div>
+</section>
+
+<section class="screen" id="import">
+  <div class="topbar"><button class="iconBtn" data-back>‹</button><h2 id="impTitle">Importer une partie</h2></div>
+  <div class="seg" id="impSeg"><button data-t="pgn">PGN</button><button data-t="lichess">Lichess</button><button data-t="chesscom">Chess.com</button></div>
+  <div class="panel" id="panelPgn">
+    <label class="lbl" for="pgnText">Colle ta partie au format PGN</label>
+    <textarea id="pgnText" placeholder="1. e4 e5 2. Cf3 Cc6 3. Fb5 …   (ou en anglais : 1. e4 e5 2. Nf3 Nc6 …)"></textarea>
+    <label class="lbl">Tu jouais avec…</label>
+    <div class="seg" id="colorSeg"><button data-c="w" class="on">♔ les Blancs</button><button data-c="b">♚ les Noirs</button></div>
+    <div class="msg" id="pgnMsg"></div>
+    <button class="btn" id="btnAnalysePgn">Analyser la partie</button>
+  </div>
+  <div class="panel" id="panelUser" style="display:none">
+    <label class="lbl" for="userInput" id="userLbl">Ton pseudo</label>
+    <div style="display:flex;gap:8px"><input type="text" id="userInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pseudo"><button class="btn" id="btnSearch" style="width:auto;padding:0 16px">🔍</button></div>
+    <div class="msg" id="userMsg"></div>
+    <div class="list" id="gamesList"></div>
+  </div>
+</section>
+
+<section class="screen" id="progress">
+  <div class="coach" id="progCoach"></div>
+  <div class="bubble" id="progBubble" style="width:100%"></div>
+  <div class="bar"><i id="progBar"></i></div>
+  <div id="progText" class="muted">Préparation…</div>
+  <button class="btn dark" id="btnCancel" style="max-width:240px">Annuler</button>
+</section>
+
+<section class="screen" id="review">
+  <div class="topbar">
+    <button class="iconBtn" data-back>‹</button>
+    <h2 id="revTitle"></h2>
+    <button class="iconBtn on" id="btnArrow" aria-label="Flèche du meilleur coup">➚</button>
+    <button class="iconBtn" id="btnFlip" aria-label="Retourner l'échiquier">⇅</button>
+    <button class="iconBtn" id="btnSummary" aria-label="Bilan">📊</button>
+  </div>
+  <div class="player" id="playerTop"></div>
+  <div class="boardRow"><div id="evalBar"><div id="evalFill"></div><div id="evalNum"></div></div><div id="boardBox"><div id="board"></div></div></div>
+  <div class="player" id="playerBot"></div>
+  <div class="coachCard">
+    <div class="coach" id="revCoach"></div>
+    <div class="coachCol"><div class="badgeRow"><span id="badge"></span><span id="revBest"></span></div><div class="bubble" id="revBubble"></div></div>
+  </div>
+  <div id="movesStrip"></div>
+  <div id="graph"></div>
+  <div class="nav"><button id="nFirst">⏮</button><button id="nPrev">◀</button><button id="nNext" class="main">▶</button><button id="nLast">⏭</button></div>
+</section>
+
+<section class="screen" id="summary">
+  <div class="topbar"><button class="iconBtn" data-back>‹</button><h2>Le bilan du maître</h2></div>
+  <div class="sumHead"><div class="coach" id="sumCoach"></div><div class="bubble" id="sumBubble" style="flex:1"></div></div>
+  <div class="accRow" id="accRow"></div>
+  <table class="sum" id="sumTable"></table>
+  <button class="btn" id="btnWorst">😱 Revoir ma pire gaffe</button>
+  <button class="btn alt" id="btnBest">🎆 Revoir mon plus beau coup</button>
+  <button class="btn dark" id="btnHome">🏠 Accueil</button>
+</section>
+
+<section class="screen" id="careerNew">
+  <div class="topbar"><button class="iconBtn" data-cback>‹</button><h2>Crée ton joueur</h2></div>
+  <div class="cnAvatar" id="cnAvatar"></div>
+  <div class="panel">
+    <div class="cnRow"><input type="text" id="cnPrenom" placeholder="Prénom" maxlength="18" autocomplete="off"><input type="text" id="cnNom" placeholder="Nom" maxlength="20" autocomplete="off"></div>
+    <select id="cnPays"></select>
+    <label class="lbl">Peau</label><div class="chips" id="cnPeau"></div>
+    <label class="lbl">Cheveux</label><div class="chips" id="cnCheveux"></div>
+    <label class="lbl">Coiffure</label><div class="chips coupes" id="cnCoupe"></div>
+    <label class="lbl">Tenue</label><div class="chips" id="cnTenue"></div>
+    <div class="chips" id="cnLunettes"></div>
+    <div class="msg" id="cnMsg"></div>
+    <button class="btn" id="cnCreate">🏁 Commencer ma carrière</button>
+  </div>
+</section>
+
+<section class="screen" id="careerHub">
+  <div class="topbar"><button class="iconBtn" data-cback>‹</button><h2>Ma carrière</h2></div>
+  <div class="hubCard" id="hubCard"></div>
+  <div class="hubCoachRow"><div class="coach" id="hubCoach"></div><div class="bubble" id="hubBubble"></div></div>
+  <div class="hubLevel" id="hubLevel"></div>
+  <div class="btnRow"><button class="btn alt" id="hubTrophees">🏆 Trophées</button><button class="btn alt" id="hubClassement">🌍 Classement</button></div>
+  <h3 class="section-t">Tournois</h3>
+  <div class="list" id="hubList"></div>
+  <button class="linkBtn" id="hubReset">Recommencer une nouvelle carrière</button>
+</section>
+
+<section class="screen" id="careerTour">
+  <div class="topbar"><button class="iconBtn" data-cback>‹</button><h2 id="tourTitle"></h2></div>
+  <div id="tourBody"></div>
+</section>
+
+<section class="screen" id="careerGame">
+  <div class="topbar"><button class="iconBtn" data-cback>‹</button><h2 id="gTitle"></h2></div>
+  <div class="gStep" id="gStep"></div>
+  <div class="player" id="gOpp"></div>
+  <div class="oppSay" id="gOppSay"></div>
+  <div class="boardRow"><div id="gEvalBar" class="cEval"><div id="gEvalFill" class="cEvalFill"></div></div><div class="gBoardBox"><div id="gBoard"></div></div></div>
+  <div class="player" id="gMe"></div>
+  <div class="coachCard gCoachCard"><div class="coach" id="gCoach"></div><div class="coachCol"><div class="bubble" id="gBubble"></div></div></div>
+  <div class="choices" id="gChoices"></div>
+  <div id="gActions"></div>
+</section>
+
+<section class="screen" id="careerReview">
+  <div class="topbar"><button class="iconBtn" data-cback>‹</button><h2>Revoir mes coups</h2></div>
+  <div class="gStep" id="rvStep"></div>
+  <div class="gBoardBox"><div id="rvBoard"></div></div>
+  <div class="rvNav"><button class="btn dark" id="rvPrev">‹</button><button class="btn alt" id="rvPlay">▶ Voir la suite</button><button class="btn dark" id="rvNext">›</button></div>
+  <div class="choices" id="rvCands"></div>
+  <div class="rvText" id="rvText"></div>
+</section>
+
+<div class="overlay" id="careerResult">
+  <div class="sheet center">
+    <div class="coach" id="crCoach" style="width:110px;height:127px;margin:0 auto"></div>
+    <h3 class="crTitle" id="crTitle"></h3>
+    <p id="crText" style="margin:0"></p>
+    <div id="crElo"></div>
+    <button class="btn alt" id="crReview">🔍 Revoir mes coups</button>
+    <button class="btn" id="crNext">Continuer</button>
+  </div>
+</div>
+<div class="overlay" id="careerQuit">
+  <div class="sheet">
+    <h3>Abandonner la partie ?</h3>
+    <p style="margin:0">Un abandon compte comme une défaite.</p>
+    <button class="btn" id="cqStay">Continuer à jouer</button>
+    <button class="btn dark" id="cqQuit">🏳️ Abandonner</button>
+  </div>
+</div>
+<div class="overlay" id="careerSheet">
+  <div class="sheet">
+    <h3 id="cSheetTitle"></h3>
+    <div id="cSheetBody" style="max-height:60vh;overflow:auto"></div>
+    <button class="btn" id="cSheetClose">Fermer</button>
+  </div>
+</div>
+
+<div class="overlay" id="newsOv"><div class="paper" id="newsPaper"></div></div>
+<div class="overlay" id="pressOv"><div class="sheet press" id="pressBox"></div></div>
+
+<div class="overlay" id="settings">
+  <div class="sheet">
+    <h3>Réglages</h3>
+    <label class="lbl">Langue · Language</label>
+    <div class="seg" id="langSeg"><button data-l="fr">🇫🇷 Français</button><button data-l="en">🇬🇧 English</button></div>
+    <label class="lbl" id="lblTone">Humeur du coach</label>
+    <div class="seg grid2" data-set="tone"><button data-v="gentil">😊 Gentil</button><button data-v="moqueur">😏 Moqueur</button><button data-v="serieux">🧐 Sérieux</button><button data-v="extreme" class="xtr">💀 Extrême</button></div>
+    <p class="h" id="toneHelp"></p>
+    <label class="lbl" id="lblProf">Profondeur d'analyse</label>
+    <div class="seg" data-set="prof"><button data-v="rapide">Rapide</button><button data-v="normal">Normale</button><button data-v="profond">Profonde</button></div>
+    <label class="lbl" id="lblPlateau">Couleur de l'échiquier</label>
+    <div class="seg boards" data-set="plateau"><button data-v="brun"><i class="sw brun"></i>Bois</button><button data-v="vert"><i class="sw vert"></i>Vert</button><button data-v="bleu"><i class="sw bleu"></i>Bleu</button><button data-v="gris"><i class="sw gris"></i>Gris</button></div>
+    <label class="lbl" id="lblSon">Sons et effets</label>
+    <div class="seg" data-set="son"><button data-v="1">🔊 Activés</button><button data-v="0">🔇 Coupés</button></div>
+    <button class="btn" id="btnCloseSettings">OK</button>
+    <div class="foot">Analyse par le moteur Stockfish (GPL v3), intégré à l'appli : tout fonctionne hors ligne, sauf l'import Lichess / Chess.com.<br>Coach Pionovitch est un logiciel libre (GPL v3) : son code source est disponible sur demande auprès du développeur (contact sur la fiche Play Store).</div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>/*__APP__*/</script>
+</body>
+</html>

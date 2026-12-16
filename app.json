@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "Coach Pionovitch",
+    "slug": "AnalyseEchecs",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "analyseechecs",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#1E1A16",
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E9C46A",
+        "foregroundImage": "./assets/images/adaptive-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.pierre50.AnalyseEchecs"
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#1E1A16",
+          "image": "./assets/images/splash.png",
+          "imageWidth": 200
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
+      ],
+      "./plugins/withOptionalPortraitScreen.js"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "owner": "pierre50",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "87f45e00-cc88-4590-9309-54009bed4151"
+      }
+    }
+  }
+}

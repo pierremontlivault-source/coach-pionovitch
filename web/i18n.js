@@ -1,0 +1,107 @@
+// Langue de l'appli : français ou anglais.
+// Au premier lancement : langue du téléphone (français si elle commence par « fr », anglais sinon).
+// Ensuite : le choix fait dans les réglages (sauvegardé, comme le reste, avec le préfixe analyse-echecs).
+const KEY = 'analyse-echecs-langue';
+
+let lang = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (v === 'fr' || v === 'en') return v;
+  } catch {}
+  const n = (navigator.language || 'fr').toLowerCase();
+  return n.startsWith('fr') ? 'fr' : 'en';
+})();
+
+export const getLang = () => lang;
+export const isEn = () => lang === 'en';
+// Texte selon la langue : tr('Bonjour', 'Hello').
+export const tr = (fr, en) => (lang === 'en' ? en : fr);
+// Choisit le jeu de données de la bonne langue.
+export const byLang = (fr, en) => (lang === 'en' ? en : fr);
+
+export function setLang(l) {
+  lang = l === 'en' ? 'en' : 'fr';
+  try { localStorage.setItem(KEY, JSON.stringify(lang)); } catch {}
+  applyStatic();
+}
+
+// Textes fixes de la page (index.html) en anglais. Le français d'origine est gardé
+// dans l'élément la première fois, pour pouvoir revenir en arrière.
+// [sélecteur, texte anglais (HTML), attribut éventuel]
+const STATIC = [
+  ['#btnReglages', 'Settings', 'aria-label'],
+  ['#home .brand p', 'Analyse your chess games… with a merciless old master'],
+  ['#btnPgn', '📋 Paste a game <small>(PGN)</small>'],
+  ['#btnCareer', '🏆 Career mode <small>from your club to the world title</small>'],
+  ['#btnExemple', '⭐ Example game <small>(Morphy, 1858)</small>'],
+  ['#historyBox .section-t', 'My analyses'],
+  ['#impTitle', 'Import a game'],
+  ['label[for=pgnText]', 'Paste your game in PGN format'],
+  ['#pgnText', '1. e4 e5 2. Nf3 Nc6 3. Bb5 …', 'placeholder'],
+  ['#panelPgn label:not([for])', 'You played with…'],
+  ['#colorSeg [data-c=w]', '♔ White'],
+  ['#colorSeg [data-c=b]', '♚ Black'],
+  ['#btnAnalysePgn', 'Analyse the game'],
+  ['#userInput', 'username', 'placeholder'],
+  ['#btnCancel', 'Cancel'],
+  ['#btnArrow', 'Best move arrow', 'aria-label'],
+  ['#btnFlip', 'Flip the board', 'aria-label'],
+  ['#btnSummary', 'Summary', 'aria-label'],
+  ['#summary .topbar h2', 'The master\'s verdict'],
+  ['#btnBest', '🎆 Replay my best move'],
+  ['#btnHome', '🏠 Home'],
+  ['#careerNew .topbar h2', 'Create your player'],
+  ['#cnPrenom', 'First name', 'placeholder'],
+  ['#cnNom', 'Last name', 'placeholder'],
+  ['#careerNew .panel > label:nth-of-type(1)', 'Skin'],
+  ['#careerNew .panel > label:nth-of-type(2)', 'Hair colour'],
+  ['#careerNew .panel > label:nth-of-type(3)', 'Hairstyle'],
+  ['#careerNew .panel > label:nth-of-type(4)', 'Outfit'],
+  ['#cnCreate', '🏁 Start my career'],
+  ['#careerHub .topbar h2', 'My career'],
+  ['#hubTrophees', '🏆 Trophies'],
+  ['#hubClassement', '🌍 Rankings'],
+  ['#careerHub .section-t', 'Tournaments'],
+  ['#hubReset', 'Start a new career'],
+  ['#careerReview .topbar h2', 'Review my moves'],
+  ['#rvPlay', '▶ Play the line'],
+  ['#crReview', '🔍 Review my moves'],
+  ['#crNext', 'Continue'],
+  ['#careerQuit h3', 'Resign the game?'],
+  ['#careerQuit p', 'Resigning counts as a loss.'],
+  ['#cqStay', 'Keep playing'],
+  ['#cqQuit', '🏳️ Resign'],
+  ['#cSheetClose', 'Close'],
+  ['#settings h3', 'Settings'],
+  ['#lblTone', 'Coach mood'],
+  ['#lblProf', 'Analysis depth'],
+  ['#lblPlateau', 'Board colour'],
+  ['#lblSon', 'Sound & effects'],
+  ['[data-set=tone] [data-v=gentil]', '😊 Kind'],
+  ['[data-set=tone] [data-v=moqueur]', '😏 Cheeky'],
+  ['[data-set=tone] [data-v=serieux]', '🧐 Serious'],
+  ['[data-set=tone] [data-v=extreme]', '💀 Extreme'],
+  ['[data-set=prof] [data-v=rapide]', 'Fast'],
+  ['[data-set=prof] [data-v=normal]', 'Normal'],
+  ['[data-set=prof] [data-v=profond]', 'Deep'],
+  ['[data-set=plateau] [data-v=brun]', '<i class="sw brun"></i>Wood'],
+  ['[data-set=plateau] [data-v=vert]', '<i class="sw vert"></i>Green'],
+  ['[data-set=plateau] [data-v=bleu]', '<i class="sw bleu"></i>Blue'],
+  ['[data-set=plateau] [data-v=gris]', '<i class="sw gris"></i>Grey'],
+  ['[data-set=son] [data-v="1"]', '🔊 On'],
+  ['[data-set=son] [data-v="0"]', '🔇 Off'],
+  ['#settings .foot', 'Analysis by the Stockfish engine (GPL v3), built into the app: everything works offline, except the Lichess / Chess.com import.<br>Coach Pionovitch is free software (GPL v3): its source code is available on request from the developer (contact on the Play Store page).'],
+];
+
+export function applyStatic() {
+  for (const [sel, en, attr] of STATIC) {
+    for (const el of document.querySelectorAll(sel)) {
+      const k = attr ? 'fr_' + attr.replace('-', '_') : 'frHtml';
+      if (el.dataset[k] == null) el.dataset[k] = attr ? el.getAttribute(attr) || '' : el.innerHTML;
+      const v = lang === 'en' ? en : el.dataset[k];
+      if (attr) el.setAttribute(attr, v);
+      else el.innerHTML = v;
+    }
+  }
+  document.documentElement.lang = lang;
+}
