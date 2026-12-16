@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef, useState, type ComponentType, type Ref } from 'react';
-import { BackHandler, StyleSheet } from 'react-native';
+import { BackHandler, Share, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { GAME_HTML } from '@/game/gameHtml';
@@ -16,6 +16,8 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // Clés localStorage : 'analyse-echecs-reglages', 'analyse-echecs-historique', 'analyse-echecs-pseudo-*'.
 const PREFIX = 'analyse-echecs';
+// La connexion anonyme Firebase (mode en ligne) est aussi gardée, pour revenir dans une partie après une coupure.
+const keep = (k?: string) => !!k && (k.startsWith(PREFIX) || k.startsWith('firebase:'));
 
 // Remplace le localStorage du WebView par une copie en mémoire, sauvegardée côté appli
 // (AsyncStorage) : les prénoms et le réglage du son survivent à la fermeture de l'appli.
@@ -45,7 +47,7 @@ export default function Game() {
   useEffect(() => {
     (async () => {
       try {
-        const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(PREFIX));
+        const keys = (await AsyncStorage.getAllKeys()).filter((k) => keep(k));
         const pairs = await AsyncStorage.multiGet(keys);
         const data: Record<string, string> = {};
         for (const [k, v] of pairs) if (v != null) data[k] = v;
@@ -65,20 +67,22 @@ export default function Game() {
   }, []);
 
   const onMessage = (e: WebViewMessageEvent) => {
-    let msg: { type?: string; key?: string; value?: string };
+    let msg: { type?: string; key?: string; value?: string; text?: string };
     try {
       msg = JSON.parse(e.nativeEvent.data);
     } catch {
       return;
     }
-    if (msg.type === 'set' && msg.key?.startsWith(PREFIX) && typeof msg.value === 'string') {
-      AsyncStorage.setItem(msg.key, msg.value).catch(() => {});
-    } else if (msg.type === 'remove' && msg.key?.startsWith(PREFIX)) {
-      AsyncStorage.removeItem(msg.key).catch(() => {});
+    if (msg.type === 'set' && keep(msg.key) && typeof msg.value === 'string') {
+      AsyncStorage.setItem(msg.key as string, msg.value).catch(() => {});
+    } else if (msg.type === 'remove' && keep(msg.key)) {
+      AsyncStorage.removeItem(msg.key as string).catch(() => {});
     } else if (msg.type === 'clear') {
       AsyncStorage.getAllKeys()
-        .then((keys) => AsyncStorage.multiRemove(keys.filter((k) => k.startsWith(PREFIX))))
+        .then((keys) => AsyncStorage.multiRemove(keys.filter((k) => keep(k))))
         .catch(() => {});
+    } else if (msg.type === 'share' && typeof msg.text === 'string') {
+      Share.share({ message: msg.text }).catch(() => {});
     } else if (msg.type === 'exit') {
       BackHandler.exitApp();
     }
