@@ -162,6 +162,37 @@ table.sum th{font-size:12px;color:var(--muted);font-weight:600;padding:4px}
 /* Carrière */
 .btn.career{background:linear-gradient(135deg,#9B4DCA,#6A2C91);color:#fff;box-shadow:0 4px 0 #4A1D66;flex-direction:column;gap:2px}
 .btn.career small{font-size:12.5px}
+.btn.play{background:linear-gradient(135deg,#3E8E5A,#24603A);color:#fff;box-shadow:0 4px 0 #17401F;flex-direction:column;gap:2px}
+.btn.play small{font-size:12.5px}
+/* Jouer */
+.pickList{display:flex;flex-direction:column;gap:8px}
+.pickList button{display:flex;align-items:center;gap:12px;text-align:left;padding:11px 14px;border-radius:14px;background:var(--bg2);border:2px solid #3E352B;color:var(--cream)}
+.pickList button .i{font-size:30px;line-height:1}
+.pickList button b{display:block;font-size:16px}
+.pickList button small{display:block;color:#CDBFA6;font-size:12.5px;margin-top:1px}
+.pickList button.on{border-color:var(--gold);background:#3A3027}
+.nivRow{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.nivRow .chip{padding:9px 0;text-align:center}
+#psNivTxt{font-size:14px;color:var(--gold);font-weight:700;text-align:center;margin-top:-4px}
+#pgBoard{width:100%;aspect-ratio:1/1;position:relative;border-radius:4px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+#pgBoard.shakeB{animation:shake .4s linear 2}
+#playGame{gap:6px}
+#pgCoach{width:70px;height:81px;flex:none}
+#pgBubble{font-size:14px;padding:8px 11px;min-height:48px}
+#pgBubble:before{content:"";position:absolute;left:-9px;top:16px;border:9px solid transparent;border-left:0;border-right-color:var(--card)}
+#pgWhy{align-self:flex-end;margin:0;padding:2px 4px;color:var(--gold)}
+.pgTurn{text-align:center;font-size:13px;color:#CDBFA6;min-height:17px}
+.player .clk{font-variant-numeric:tabular-nums;background:var(--bg2);padding:3px 9px;border-radius:8px;font-weight:800;font-size:15px;color:var(--cream);border:1px solid #3E352B}
+.player .clk.on{background:var(--gold);color:var(--ink)}
+.player .clk.low{background:#C8453A;color:#fff}
+.pgActs{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin-top:4px}
+.pgActs .btn{padding:11px 4px;font-size:14px;gap:4px}
+.promoRow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.promoRow button{font-size:46px;line-height:1.1;padding:8px 0;border-radius:12px;background:var(--card2);color:var(--ink)}
+.onCode{font-family:var(--serif);font-size:44px;letter-spacing:10px;text-align:center;color:var(--gold);font-weight:800}
+.onBox{background:var(--bg2);border:1px solid #3E352B;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;text-align:center}
+.onBox p{margin:0;color:#CDBFA6;font-size:14px}
+#onJoinCode{text-transform:uppercase;letter-spacing:6px;text-align:center;font-size:22px;font-weight:800}
 .linkBtn{background:none;color:var(--muted);font-size:13px;text-decoration:underline;padding:10px;margin-top:6px}
 select{width:100%;background:var(--cream);color:var(--ink);border:2px solid #CDBFA6;border-radius:12px;padding:11px;font:15px var(--sans)}
 .cnAvatar{width:120px;height:120px;margin:6px auto 0}
@@ -336,6 +367,7 @@ body.bd-gris cg-board{background-image:url("data:image/svg+xml;base64,PHN2ZyB4bW
     <button class="btn alt" id="btnLichess">Lichess</button>
     <button class="btn alt" id="btnChesscom">Chess.com</button>
   </div>
+  <button class="btn play" id="btnPlay">♟️ Jouer <small>contre l'ordinateur, le coach ou un ami</small></button>
   <button class="btn career" id="btnCareer">🏆 Mode carrière <small>de ton club au titre mondial</small></button>
   <button class="btn dark" id="btnExemple">⭐ Partie d'exemple <small>(Morphy, 1858)</small></button>
   <div id="historyBox" style="display:none">
@@ -454,6 +486,74 @@ body.bd-gris cg-board{background-image:url("data:image/svg+xml;base64,PHN2ZyB4bW
   <div class="rvText" id="rvText"></div>
 </section>
 
+<section class="screen" id="playSetup">
+  <div class="topbar"><button class="iconBtn" data-pback>‹</button><h2 id="psTitle">Jouer</h2></div>
+  <div class="panel">
+    <label class="lbl" id="psOppLbl">Contre qui ?</label>
+    <div class="pickList" id="psOpp">
+      <button data-o="coach"><span class="i">🧓</span><span><b>Le coach</b><small>Il joue contre toi et commente chacun de tes coups</small></span></button>
+      <button data-o="ordi"><span class="i">🤖</span><span><b>L'ordinateur</b><small>8 niveaux, du débutant au grand maître</small></span></button>
+      <button data-o="ami"><span class="i">👥</span><span><b>Un ami en ligne</b><small>Chacun sur son téléphone, avec un code de partie</small></span></button>
+    </div>
+    <div class="panel" id="psLocal" style="margin-top:0">
+      <label class="lbl" id="psNivLbl">Niveau</label>
+      <div class="nivRow" id="psNiv"></div>
+      <div id="psNivTxt"></div>
+      <label class="lbl" id="psColLbl">Tes pièces</label>
+      <div class="seg" id="psCol"><button data-c="w">♔ Blancs</button><button data-c="h">🎲 Au hasard</button><button data-c="b">♚ Noirs</button></div>
+      <div class="panel" id="psCadBox" style="margin-top:0">
+        <label class="lbl" id="psCadLbl">Pendule</label>
+        <div class="seg" id="psCad"><button data-k="0">Sans</button><button data-k="10">10 min</button><button data-k="5">5 min</button><button data-k="3">3 min</button></div>
+      </div>
+      <button class="btn" id="psGo">▶ Commencer la partie</button>
+    </div>
+    <div class="panel" id="psOnline" style="margin-top:0"></div>
+  </div>
+</section>
+
+<section class="screen" id="playGame">
+  <div class="topbar"><button class="iconBtn" data-pback>‹</button><h2 id="pgTitle"></h2><button class="iconBtn" id="pgFlip" aria-label="Retourner l'échiquier">⇅</button></div>
+  <div class="player" id="pgOpp"></div>
+  <div class="oppSay" id="pgOppSay"></div>
+  <div class="boardRow"><div id="pgEval" class="cEval"><div id="pgEvalFill" class="cEvalFill"></div></div><div class="gBoardBox"><div id="pgBoard"></div></div></div>
+  <div class="player" id="pgMe"></div>
+  <div class="pgTurn" id="pgTurn"></div>
+  <div class="coachCard gCoachCard" id="pgCoachCard"><div class="coach" id="pgCoach"></div><div class="coachCol"><div class="bubble" id="pgBubble"></div><button class="linkBtn" id="pgWhy">🔍 Pourquoi ?</button></div></div>
+  <div class="pgActs">
+    <button class="btn alt" id="pgHint">💡 Indice</button>
+    <button class="btn alt" id="pgUndo">↶ Reprendre</button>
+    <button class="btn dark" id="pgDraw">½ Nulle</button>
+    <button class="btn dark" id="pgResign">🏳️ Abandon</button>
+  </div>
+</section>
+
+<div class="overlay" id="playPromo"><div class="sheet center"><h3 id="promoT">Promotion</h3><div class="promoRow" id="promoRow"></div></div></div>
+<div class="overlay" id="playEnd">
+  <div class="sheet center">
+    <div class="coach" id="peCoach" style="width:110px;height:127px;margin:0 auto"></div>
+    <h3 class="crTitle" id="peTitle"></h3>
+    <p id="peText" style="margin:0"></p>
+    <button class="btn" id="peAnalyse">🔍 Analyser cette partie</button>
+    <button class="btn alt" id="peAgain">🔁 Rejouer</button>
+    <button class="btn dark" id="peHome">🏠 Accueil</button>
+  </div>
+</div>
+<div class="overlay" id="playQuit">
+  <div class="sheet">
+    <h3 id="pqTitle">Abandonner la partie ?</h3>
+    <p style="margin:0" id="pqText">Un abandon compte comme une défaite.</p>
+    <button class="btn" id="pqStay">Continuer à jouer</button>
+    <button class="btn dark" id="pqQuit">🏳️ Abandonner</button>
+  </div>
+</div>
+<div class="overlay" id="playSheet">
+  <div class="sheet">
+    <h3 id="pqSheetT"></h3>
+    <div id="pqSheetB" class="rvText" style="max-height:60vh;overflow:auto"></div>
+    <button class="btn" id="pqSheetClose">Fermer</button>
+  </div>
+</div>
+
 <div class="overlay" id="careerResult">
   <div class="sheet center">
     <div class="coach" id="crCoach" style="width:110px;height:127px;margin:0 auto"></div>
@@ -498,7 +598,7 @@ body.bd-gris cg-board{background-image:url("data:image/svg+xml;base64,PHN2ZyB4bW
     <label class="lbl" id="lblSon">Sons et effets</label>
     <div class="seg" data-set="son"><button data-v="1">🔊 Activés</button><button data-v="0">🔇 Coupés</button></div>
     <button class="btn" id="btnCloseSettings">OK</button>
-    <div class="foot">Analyse par le moteur Stockfish (GPL v3), intégré à l'appli : tout fonctionne hors ligne, sauf l'import Lichess / Chess.com.<br>Coach Pionovitch est un logiciel libre (GPL v3) : son code source est disponible sur demande auprès du développeur (contact sur la fiche Play Store).</div>
+    <div class="foot">Analyse par le moteur Stockfish (GPL v3), intégré à l'appli : tout fonctionne hors ligne, sauf l'import Lichess / Chess.com.<br>Coach Pionovitch est un logiciel libre (GPL v3) : son code source est sur github.com/pierremontlivault-source/coach-pionovitch</div>
   </div>
 </div>
 <div class="toast" id="toast"></div>

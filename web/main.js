@@ -5,6 +5,8 @@ import { confetti, darkness, fireworks, setSound, sfx } from './effects.js';
 import { Engine } from './engine.js';
 import { classify, evalText, evaluate, frSan, playerStats, readPgn } from './analysis.js';
 import { careerBack, initCareer } from './career.js';
+import { initPlay, playBack } from './play.js';
+import { onlineModule } from './online.js';
 import { applyStatic, getLang, setLang, tr } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
@@ -31,6 +33,7 @@ function show(id) {
 function back() {
   if ($('#settings').classList.contains('on')) return closeSettings();
   if (current.startsWith('career') && careerBack()) return;
+  if (current.startsWith('play') && playBack()) return;
   if (current === 'home') return post({ type: 'exit' });
   if (current === 'progress') return cancelAnalysis();
   if (current === 'summary') return show('review');
@@ -598,5 +601,9 @@ initCareer({
   show, setCoach, say, settings, toast, effects, badgeSVG, confetti, fireworks, sfx,
   getEngine: () => { if (!engine) engine = new Engine(); return engine; },
 });
+initPlay({
+  show, setCoach, say, settings, toast, effects, badgeSVG, confetti, fireworks, sfx, startAnalysis,
+  getEngine: () => { if (!engine) engine = new Engine(); return engine; },
+}, onlineModule);
 // Démarre le moteur tout de suite, pour que la première analyse soit rapide.
 setTimeout(() => { if (!engine) engine = new Engine(); engine.ready.catch(() => { engine = null; }); }, 400);
