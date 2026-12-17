@@ -178,6 +178,22 @@ table.sum th{font-size:12px;color:var(--muted);font-weight:600;padding:4px}
 #pzHubCoach{width:96px;height:111px;flex:none}
 #pzCoach{width:70px;height:81px;flex:none}
 #pzTurn{min-height:20px}
+/* Ouvertures */
+.btn.opening{background:linear-gradient(135deg,#2F7FA8,#1C5674);color:#fff;box-shadow:0 4px 0 #0F3448;flex-direction:column;gap:2px}
+.btn.opening small{font-size:12.5px}
+#opBoard{width:100%;aspect-ratio:1/1;position:relative;border-radius:4px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+#opHubCoach{width:96px;height:111px;flex:none}
+#opCoach{width:70px;height:81px;flex:none}
+#opBubble{white-space:pre-line;font-size:14.5px}
+.opList button .t{flex:1;display:flex;flex-direction:column;gap:2px}
+.opList button .t small{font-size:12px;opacity:.75}
+.opList button .st{color:var(--gold);font-size:15px;letter-spacing:1px;white-space:nowrap}
+.opList button .st.max{text-shadow:0 0 8px rgba(233,196,106,.7)}
+#opCount{text-align:center;font-weight:700;color:var(--gold);margin:4px 0 2px}
+#opLines{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}#opLines .chip{white-space:nowrap;font-size:13px;padding:6px 10px}
+#opMoves{font-size:13px;color:#CDBFA6;white-space:nowrap;overflow-x:auto;padding:2px 2px 4px;min-height:22px}
+#opMoves i{font-style:normal;opacity:.6;margin-right:2px}#opMoves .cur{background:var(--gold);color:#1E1A16;border-radius:5px;padding:0 4px;font-weight:800}#opMoves .fut{opacity:.4}
+.opActs{grid-template-columns:1fr 1fr}.opActs .wide{grid-column:1/-1}.opActs button:disabled{opacity:.35}
 /* Jouer */
 .pickList{display:flex;flex-direction:column;gap:8px}
 .pickList button{display:flex;align-items:center;gap:12px;text-align:left;padding:11px 14px;border-radius:14px;background:var(--bg2);border:2px solid #3E352B;color:var(--cream)}
@@ -384,6 +400,7 @@ body.bd-gris cg-board{background-image:url("data:image/svg+xml;base64,PHN2ZyB4bW
   <button class="btn play" id="btnPlay">♟️ Jouer <small>contre l'ordinateur, le coach ou un ami</small></button>
   <button class="btn career" id="btnCareer">🏆 Mode carrière <small>de ton club au titre mondial</small></button>
   <button class="btn puzzle" id="btnPuzzles">🧩 Problèmes <small>trouve le coup gagnant</small></button>
+  <button class="btn opening" id="btnOpenings">📖 Apprendre une ouverture <small>coup par coup avec le coach</small></button>
   <button class="btn dark" id="btnExemple">⭐ Partie d'exemple <small>(Morphy, 1858)</small></button>
   <div id="historyBox" style="display:none">
     <h3 class="section-t">Mes analyses</h3>
@@ -560,6 +577,26 @@ body.bd-gris cg-board{background-image:url("data:image/svg+xml;base64,PHN2ZyB4bW
   <div class="pgTurn" id="pzTurn"></div>
   <div class="coachCard gCoachCard"><div class="coach" id="pzCoach"></div><div class="coachCol"><div class="bubble" id="pzBubble"></div></div></div>
   <div class="pgActs pzActs" id="pzActs"></div>
+</section>
+
+<section class="screen" id="openHub">
+  <div class="topbar"><button class="iconBtn" data-oback>‹</button><h2 id="opHubTitle">Ouvertures</h2></div>
+  <div class="hubCoachRow"><div class="coach" id="opHubCoach"></div><div class="bubble" id="opHubBubble"></div></div>
+  <div id="opCount"></div>
+  <h3 class="section-t" id="opWT">♔ Avec les Blancs</h3>
+  <div class="pickList opList" id="opListW"></div>
+  <h3 class="section-t" id="opBT">♚ Avec les Noirs</h3>
+  <div class="pickList opList" id="opListB"></div>
+</section>
+
+<section class="screen" id="openGame">
+  <div class="topbar"><button class="iconBtn" data-oback>‹</button><h2 id="opTitle"></h2></div>
+  <div class="gStep" id="opInfo"></div>
+  <div class="chips" id="opLines"></div>
+  <div class="gBoardBox"><div id="opBoard"></div></div>
+  <div id="opMoves"></div>
+  <div class="coachCard gCoachCard"><div class="coach" id="opCoach"></div><div class="coachCol"><div class="bubble" id="opBubble"></div></div></div>
+  <div class="pgActs opActs" id="opActs"></div>
 </section>
 
 <div class="overlay" id="playPromo"><div class="sheet center"><h3 id="promoT">Promotion</h3><div class="promoRow" id="promoRow"></div></div></div>
