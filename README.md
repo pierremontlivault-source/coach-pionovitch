@@ -1,7 +1,7 @@
 # Coach Pionovitch
 
-Application Android d'analyse de parties d'échecs, avec un vieux maître humoristique (Maître Pionovitch), un mode carrière et un mode Jouer (contre l'ordinateur, le coach ou un ami en ligne).
-*Android chess game analysis app with a humorous old grandmaster coach, a career mode and a Play mode (against the computer, the coach or a friend online).*
+Application Android d'analyse de parties d'échecs, avec un vieux maître humoristique (Maître Pionovitch), un mode carrière, un mode Jouer (contre l'ordinateur, le coach ou un ami en ligne) et des problèmes à résoudre.
+*Android chess game analysis app with a humorous old grandmaster coach, a career mode, a Play mode (against the computer, the coach or a friend online) and puzzles.*
 
 L'analyse utilise [Stockfish](https://stockfishchess.org/) via [stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL v3).
 Ce projet est donc lui aussi distribué sous **licence GNU GPL v3 ou ultérieure** (voir `LICENSE`).
@@ -36,6 +36,8 @@ et `src/game/gameHtml.ts` (tout le jeu en une page).
 - chessground — GPL v3
 - Expo, React Native — MIT
 - Firebase JS SDK — Apache 2.0
+- Problèmes / puzzles : [base de problèmes de Lichess](https://database.lichess.org/#puzzles) — CC0 (domaine public).
+  `web/puzzles.json` en est une sélection, créée par `node scripts/extract-puzzles.mjs lichess_db_puzzle.csv.zst 12`.
 - Polices Bricolage Grotesque, Playfair Display, DM Mono — SIL Open Font License
 
 Tous les personnages, joueurs, journaux et journalistes du mode carrière sont fictifs.
