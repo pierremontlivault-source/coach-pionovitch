@@ -7,6 +7,7 @@ import { classify, evalText, evaluate, frSan, playerStats, readPgn } from './ana
 import { careerBack, initCareer } from './career.js';
 import { initPlay, playBack } from './play.js';
 import { onlineModule } from './online.js';
+import { initPuzzles, puzzleBack } from './puzzles.js';
 import { applyStatic, getLang, setLang, tr } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
@@ -34,6 +35,7 @@ function back() {
   if ($('#settings').classList.contains('on')) return closeSettings();
   if (current.startsWith('career') && careerBack()) return;
   if (current.startsWith('play') && playBack()) return;
+  if (current === 'puzzleGame' && puzzleBack()) return;
   if (current === 'home') return post({ type: 'exit' });
   if (current === 'progress') return cancelAnalysis();
   if (current === 'summary') return show('review');
@@ -320,7 +322,8 @@ function dotCss(K, ring) {
 
 function badgeSVG(c) {
   const K = classInfo(c, settings.tone);
-  return `<g transform="translate(72 4)"><circle cx="13" cy="13" r="13" fill="${K.color}" stroke="#fff" stroke-width="2.5"/><text x="13" y="18" text-anchor="middle" font-size="${K.sym.length > 2 ? 10.5 : K.sym.length > 1 ? 13 : 15}" font-weight="900" fill="#fff" font-family="Arial,sans-serif">${K.sym}</text></g>`;
+  // Badge dans le coin haut-droit de la case, environ la moitié de la case (comme sur les grands sites).
+  return `<g transform="translate(51 1)"><circle cx="24" cy="24" r="23" fill="${K.color}" stroke="#fff" stroke-width="3.5"/><text x="24" y="${K.sym.length > 2 ? 31 : 33}" text-anchor="middle" font-size="${K.sym.length > 2 ? 19 : K.sym.length > 1 ? 23 : 27}" font-weight="900" fill="#fff" font-family="Arial,sans-serif">${K.sym}</text></g>`;
 }
 
 function render(react) {
@@ -605,5 +608,6 @@ initPlay({
   show, setCoach, say, settings, toast, effects, badgeSVG, confetti, fireworks, sfx, startAnalysis,
   getEngine: () => { if (!engine) engine = new Engine(); return engine; },
 }, onlineModule);
+initPuzzles({ show, setCoach, say, settings, toast, confetti, sfx, current: () => current });
 // Démarre le moteur tout de suite, pour que la première analyse soit rapide.
 setTimeout(() => { if (!engine) engine = new Engine(); engine.ready.catch(() => { engine = null; }); }, 400);

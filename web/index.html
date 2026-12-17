@@ -164,6 +164,20 @@ table.sum th{font-size:12px;color:var(--muted);font-weight:600;padding:4px}
 .btn.career small{font-size:12.5px}
 .btn.play{background:linear-gradient(135deg,#3E8E5A,#24603A);color:#fff;box-shadow:0 4px 0 #17401F;flex-direction:column;gap:2px}
 .btn.play small{font-size:12.5px}
+.btn.puzzle{background:linear-gradient(135deg,#D9822B,#A65A14);color:#fff;box-shadow:0 4px 0 #6E3A0B;flex-direction:column;gap:2px}
+.btn.puzzle small{font-size:12.5px}
+#pzBoard{width:100%;aspect-ratio:1/1;position:relative;border-radius:4px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+#pzGo{flex-direction:column;gap:2px}#pzGo small,#pzDaily small{font-size:12.5px;font-weight:500;opacity:.85}
+#pzDaily{flex-direction:column;gap:2px}
+.pzThemes .chip{font-size:13.5px}
+.pzCredit{font-size:12px;text-align:center;margin-top:18px}
+.pzActs{grid-template-columns:1fr 1fr}
+#pzInfo b{font-weight:800}
+#pzStats{grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+#pzStats .accBox{padding:8px 4px}#pzStats .v{font-size:24px}#pzStats .l{font-size:11.5px}
+#pzHubCoach{width:96px;height:111px;flex:none}
+#pzCoach{width:70px;height:81px;flex:none}
+#pzTurn{min-height:20px}
 /* Jouer */
 .pickList{display:flex;flex-direction:column;gap:8px}
 .pickList button{display:flex;align-items:center;gap:12px;text-align:left;padding:11px 14px;border-radius:14px;background:var(--bg2);border:2px solid #3E352B;color:var(--cream)}
@@ -369,6 +383,7 @@ body.bd-gris cg-board{background-image:url("data:image/svg+xml;base64,PHN2ZyB4bW
   </div>
   <button class="btn play" id="btnPlay">♟️ Jouer <small>contre l'ordinateur, le coach ou un ami</small></button>
   <button class="btn career" id="btnCareer">🏆 Mode carrière <small>de ton club au titre mondial</small></button>
+  <button class="btn puzzle" id="btnPuzzles">🧩 Problèmes <small>trouve le coup gagnant</small></button>
   <button class="btn dark" id="btnExemple">⭐ Partie d'exemple <small>(Morphy, 1858)</small></button>
   <div id="historyBox" style="display:none">
     <h3 class="section-t">Mes analyses</h3>
@@ -525,6 +540,26 @@ body.bd-gris cg-board{background-image:url("data:image/svg+xml;base64,PHN2ZyB4bW
     <button class="btn dark" id="pgDraw">½ Nulle</button>
     <button class="btn dark" id="pgResign">🏳️ Abandon</button>
   </div>
+</section>
+
+<section class="screen" id="puzzleHub">
+  <div class="topbar"><button class="iconBtn" data-zback>‹</button><h2 id="pzHubTitle">Problèmes</h2></div>
+  <div class="hubCoachRow"><div class="coach" id="pzHubCoach"></div><div class="bubble" id="pzHubBubble"></div></div>
+  <div class="accRow" id="pzStats"></div>
+  <button class="btn" id="pzGo">▶ Problème suivant <small>adapté à ton niveau</small></button>
+  <button class="btn alt" id="pzDaily"></button>
+  <h3 class="section-t" id="pzThemesT">Par thème</h3>
+  <div class="chips pzThemes" id="pzThemes"></div>
+  <p class="muted pzCredit" id="pzCredit">Problèmes issus de la base libre de Lichess (licence CC0).</p>
+</section>
+
+<section class="screen" id="puzzleGame">
+  <div class="topbar"><button class="iconBtn" data-zback>‹</button><h2 id="pzTitle"></h2></div>
+  <div class="gStep" id="pzInfo"></div>
+  <div class="gBoardBox"><div id="pzBoard"></div></div>
+  <div class="pgTurn" id="pzTurn"></div>
+  <div class="coachCard gCoachCard"><div class="coach" id="pzCoach"></div><div class="coachCol"><div class="bubble" id="pzBubble"></div></div></div>
+  <div class="pgActs pzActs" id="pzActs"></div>
 </section>
 
 <div class="overlay" id="playPromo"><div class="sheet center"><h3 id="promoT">Promotion</h3><div class="promoRow" id="promoRow"></div></div></div>

@@ -96,6 +96,10 @@ export const PIEGES = [
   [[0, 3], [1, 5], [3, 8], [5, 12]],
 ];
 
+// Avant chaque moment clé, l'adversaire commet une faute (perte visée en % de chances de gain)
+// qui crée une occasion tactique : gain de pièce, sacrifice, mat… Énorme au club, subtile au niveau mondial.
+export const GAFFES = [[22, 70], [16, 50], [12, 38], [9, 28], [7, 22]];
+
 export const TITRES = [
   [2500, 'GMI', 'Grand Maître International'],
   [2400, 'MI', 'Maître International'],

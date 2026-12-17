@@ -4,9 +4,9 @@ import { Chess } from 'chess.js';
 import { Chessground } from 'chessground';
 import { classInfo, coachSVG, moveExpr, moveLine, pickFresh } from './coach.js';
 import { afterTournoi, avatarFromName, closeNews, ensureStory, initStory, newsOpen, playInbox, pressOpen, pressePour, rivalApres, rivalAvant, rivalHubLine, rivalJoue, runPress } from './story.js';
-import { VAL, frSan, isSacrifice, winWhite } from './analysis.js';
+import { VAL, frSan, isObvious, isSacrifice, winWhite } from './analysis.js';
 import { explain, playLine } from './explain.js';
-import { MOIS, NIVEAUX, NOMS, OUVERTURES, PAYS, PIEGES, TITRES, TOURNOIS, continentNom, niveauNom, ouvNom, paysNom, resultats, titreAbr, titreNom, tournoiNomBrut, typeNom } from './careerData.js';
+import { GAFFES, MOIS, NIVEAUX, NOMS, OUVERTURES, PAYS, PIEGES, TITRES, TOURNOIS, continentNom, niveauNom, ouvNom, paysNom, resultats, titreAbr, titreNom, tournoiNomBrut, typeNom } from './careerData.js';
 import { byLang, isEn, tr } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
@@ -468,12 +468,12 @@ async function startGame() {
   try {
     const eng = ctx.getEngine();
     await eng.ready;
-    const extra = rint(1, 4);
-    for (let i = 0; i < extra && !over(); i++) await enginePly(chess.turn() === G.color ? skillOf(car.elo) + 3 : skillOf(opp.elo), 0);
-    if (!over() && chess.turn() !== G.color) await enginePly(skillOf(opp.elo), 0);
-    updateBoard();
     // Laisser le temps de lire la provocation du rival.
     if (G.rival) await sleep(Math.max(0, 4500 - (Date.now() - G.t0)));
+    planMoments();
+    const g = G;
+    await playGap();
+    if (G !== g) return;
     await nextMoment();
   } catch (e) {
     ctx.toast(tr('Le moteur ne répond pas : ', 'The engine is not responding: ') + (e.message || e));
@@ -510,14 +510,94 @@ function setEval(winPlayer) {
 }
 const over = () => G.chess.isGameOver();
 
-async function enginePly(skill, delay = 420) {
+async function enginePly(skill, delay = 420, depth = 6 + G.tier, movetime = 250) {
+  const g = G;
   const eng = ctx.getEngine();
-  const r = await eng.search(G.chess.fen(), { depth: 6 + G.tier, movetime: 250, multipv: 1, skill });
-  const u = r.best;
-  if (!u || u === '(none)') return;
+  const r = await eng.search(G.chess.fen(), { depth, movetime, multipv: 1, skill });
+  if (G !== g) return;
+  playUci(r.best);
+  if (delay) { updateBoard(); await sleep(delay); }
+}
+function playUci(u) {
+  if (!u || u === '(none)') return null;
   const m = G.chess.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
   G.last = [m.from, m.to];
-  if (delay) { updateBoard(); await sleep(delay); }
+  return m;
+}
+const plyNo = () => G.chess.history().length;
+
+// Demi-coup où tombe chaque moment clé : le premier en milieu de partie, le dernier vers la finale.
+function planMoments() {
+  const T = G.total;
+  const first = rint(18, 24);
+  const last = rint(50, 60);
+  G.plan = Array.from({ length: T }, (_, k) => Math.round(first + (T === 1 ? 0 : (k * (last - first)) / (T - 1))));
+}
+
+const SUITE = {
+  fr: ['La partie continue…', 'Les coups s\'enchaînent…', 'Je regarde la suite de la partie…', 'Ça manœuvre de chaque côté…'],
+  en: ['The game goes on…', 'The moves keep coming…', 'Watching the rest of the game…', 'Both sides are manoeuvring…'],
+};
+
+// Joue la partie (visible, en accéléré) jusqu'au prochain moment clé.
+// Juste avant, l'adversaire commet une faute qui crée une occasion tactique.
+async function playGap() {
+  const g = G;
+  const tgt = Math.max((G.plan || [])[G.idx] || plyNo() + rint(6, 10), plyNo() + 3);
+  // Entre deux moments, les deux camps jouent à force égale : ce sont les moments clés qui décident.
+  const skill = Math.min(20, Math.max(8, skillOf((car.elo + G.opp.elo) / 2) + 5));
+  $('#gStep').textContent = tr('La partie continue…', 'The game goes on…');
+  $('#gChoices').innerHTML = '';
+  if (G.idx > 0 || !G.rival) coach('pensif', pick(isEn() ? SUITE.en : SUITE.fr), 'tilt', true);
+  while (G === g && !over() && (plyNo() < tgt - 1 || G.chess.turn() === G.color)) {
+    const r = await ctx.getEngine().search(G.chess.fen(), { depth: 6 + G.tier, movetime: 250, multipv: 1, skill });
+    if (G !== g) return;
+    const l = r.lines[0];
+    // Un mat se présente pour le joueur : c'est à lui de le trouver, moment clé tout de suite.
+    if (G.chess.turn() === G.color && l && l.mate > 0 && l.mate <= 3) { G.mateNext = true; return; }
+    playUci(r.best);
+    updateBoard();
+    await sleep(170);
+  }
+  if (G !== g || over()) return;
+  await provoke();
+  if (G === g) updateBoard();
+}
+
+// L'adversaire choisit un coup fautif (parmi tous ses coups, évalués par Stockfish) :
+// de préférence un coup qui permet une prise, un échec, une promotion… ou un mat (fréquent sous 1500 Elo).
+async function provoke() {
+  const g = G;
+  const fen = G.chess.fen();
+  const legal = G.chess.moves().length;
+  const r = await ctx.getEngine().search(fen, { depth: 8, movetime: 1600, multipv: Math.min(40, legal), skill: 20 });
+  if (G !== g) return;
+  const lines = r.lines.filter((l) => l.move && l.pv);
+  if (!lines.length) return enginePly(skillOf(G.opp.elo));
+  const top = lineWin(lines[0]);
+  const [a, b] = GAFFES[G.tier];
+  const faible = G.opp.elo < 1500;
+  const wantMate = faible && Math.random() < (G.idx >= G.total - 1 ? 0.75 : 0.35);
+  let best = null;
+  for (const l of lines) {
+    const loss = top - lineWin(l);
+    let s = loss < a ? (a - loss) * 2 : loss > b ? loss - b : 0;
+    const matable = l.mate != null && l.mate < 0;
+    if (matable) s = wantMate ? -40 : faible ? s : s + 25;
+    // Réponse tactique (prise, promotion, échec) : plus spectaculaire.
+    try {
+      const c = new Chess(fen);
+      c.move({ from: l.move.slice(0, 2), to: l.move.slice(2, 4), promotion: l.move[4] });
+      const rep = l.pv[1];
+      const rm = rep && c.move({ from: rep.slice(0, 2), to: rep.slice(2, 4), promotion: rep[4] });
+      if (rm && (rm.captured || rm.promotion || /[+#]/.test(rm.san))) s -= 8;
+    } catch {}
+    s += Math.random() * 3;
+    if (!best || s < best.s) best = { l, s };
+  }
+  playUci(best.l.move);
+  updateBoard();
+  await sleep(600);
 }
 
 function coach(expr, text, anim = 'nod', instant = false) {
@@ -582,6 +662,11 @@ const INVITES_EN = {
   },
 };
 
+const MAT_INVITE = {
+  fr: ['Il y a un mat. Je le sens. Trouve-le !', 'Finis le travail : son roi est à toi.', 'Plus qu\'un pas… Où est le coup qui tue ?'],
+  en: ['There is a mate. I can smell it. Find it!', 'Finish the job: his king is yours.', 'One more step… Where is the killer move?'],
+};
+
 async function nextMoment() {
   if (over()) return finishGame();
   G.busy = true;
@@ -595,7 +680,9 @@ async function nextMoment() {
   $('#gOppSay').classList.remove('on');
   const IV = byLang(INVITES, INVITES_EN);
   const P = IV[ctx.settings.tone] || IV.moqueur;
-  coach('pensif', pick(G.idx === G.total - 1 ? P.dernier : P.normal), 'tilt', true);
+  if (G.mateNext) coach('fier', pick(isEn() ? MAT_INVITE.en : MAT_INVITE.fr), 'tilt', true);
+  else coach('pensif', pick(G.idx === G.total - 1 ? P.dernier : P.normal), 'tilt', true);
+  G.mateNext = false;
   $('#gChoices').innerHTML = cands.map((c, i) => `<button class="cand" data-i="${i}">${esc(frSan(c.san))}</button>`).join('');
   $$('#gChoices .cand').forEach((b) => b.addEventListener('click', () => preview(+b.dataset.i)));
   updateBoard();
@@ -643,20 +730,26 @@ async function buildCandidates(fen) {
     if (bestK >= 0) chosen.push(rest[bestK]);
   }
   for (const p of rest) if (chosen.length < Math.min(n, pool.length) && !chosen.includes(p)) chosen.push(p);
+  // Écart entre le meilleur coup et le suivant : s'il est grand, le meilleur coup est « génial ».
+  const gap = pool.length > 1 ? Math.min(...pool.slice(1).map((p) => p.loss)) : 0;
+  const prev = G.chess.history({ verbose: true }).slice(-1)[0] || null;
   for (const p of chosen) {
     const c3 = new Chess(fen);
     const mv = c3.move({ from: p.uci.slice(0, 2), to: p.uci.slice(2, 4), promotion: p.uci[4] });
     p.mv = mv;
     p.san = mv.san;
-    p.cls = classe(p, mv, c3);
+    p.cls = classe(p, mv, c3, gap, prev);
   }
   G.bestSan = chosen[0].san;
   return shuffle(chosen);
 }
 
-function classe(p, mv, after) {
+function classe(p, mv, after, gap = 0, prev = null) {
   if (after.isCheckmate()) return 'mat';
   if (p.best && isSacrifice(mv)) return VAL[mv.promotion || mv.piece] >= 5 ? 'exceptionnel' : 'brillant';
+  // Sous-promotion gagnante (cavalier, fou, tour) : spectaculaire.
+  if (p.best && mv.promotion && mv.promotion !== 'q') return 'brillant';
+  if (p.best && gap >= 15 && !isObvious(mv, prev)) return 'genial';
   if (p.best) return 'meilleur';
   const l = p.loss;
   if (l < 2) return 'excellent';
@@ -714,6 +807,9 @@ function validate() {
   ctx.say($('#gBubble'), `${K.sym} ${K.label} — ${line}`);
   ctx.effects(c, true, tone, $('#gBoard'));
   G.idx++;
+  // Coup qui mène à un mat rapide : un moment de plus, tout de suite, pour porter le coup final.
+  G.mateNext = !over() && p.mate > 0 && p.mate <= 3;
+  if (G.mateNext) G.total = Math.max(G.total, G.idx + 1);
   const last = G.idx >= G.total || over();
   $('#gActions').innerHTML = `<button class="btn" id="gNext">${last ? tr('Voir le résultat ▶', 'See the result ▶') : tr('Continuer ▶', 'Continue ▶')}</button>`;
   $('#gNext').addEventListener('click', advance);
@@ -722,12 +818,19 @@ function validate() {
 async function advance() {
   $('#gActions').innerHTML = '';
   $('#gChoices').innerHTML = '';
-  const oppSkill = skillOf(G.opp.elo);
+  const g = G;
   try {
-    if (!over()) await enginePly(oppSkill);
+    if (G.mateNext) {
+      // Mat en vue : l'adversaire se défend au mieux, puis on enchaîne sans attendre.
+      if (!over()) await enginePly(20, 500, 12, 500);
+      if (G !== g) return;
+      return over() ? finishGame() : nextMoment();
+    }
+    if (!over()) await enginePly(skillOf(G.opp.elo));
+    if (G !== g) return;
     if (G.idx >= G.total || over()) return finishGame();
-    await enginePly(skillOf(car.elo) + 3);
-    if (!over()) await enginePly(oppSkill);
+    await playGap();
+    if (G !== g) return;
     await nextMoment();
   } catch (e) {
     ctx.toast(tr('Le moteur ne répond pas.', 'The engine is not responding.'));
@@ -743,8 +846,20 @@ async function finishGame() {
   else {
     $('#gStep').textContent = tr('Fin de la partie', 'End of the game');
     coach('pensif', tr('Je calcule le résultat final…', 'Working out the final result…'), 'tilt', true);
+    const g = G;
     const r = await ctx.getEngine().search(c.fen(), { depth: 12, movetime: 1500, multipv: 1, skill: 20 });
-    const w = lineWin(r.lines[0]);
+    if (G !== g) return;
+    const l = r.lines[0];
+    // Mat en vue : on joue la partie jusqu'à l'échec et mat (aux petits niveaux, on n'abandonne pas, on se fait mater).
+    const matIn = l && l.mate != null ? Math.abs(l.mate) : 99;
+    if (!G.playout && (matIn <= 3 || (matIn <= 8 && Math.min(G.opp.elo, car.elo) < 1800))) {
+      G.playout = true;
+      $('#gStep').textContent = tr('Vers l\'échec et mat…', 'Heading for checkmate…');
+      for (let i = 0; i < 24 && G === g && !c.isGameOver(); i++) await enginePly(20, 650, 14, 700);
+      if (G !== g) return;
+      return finishGame();
+    }
+    const w = lineWin(l);
     winP = c.turn() === G.color ? w : 100 - w;
   }
   setEval(winP);
@@ -759,6 +874,9 @@ async function finishGame() {
       $('#gOppSay').classList.remove('on');
       await sleep(2200);
       if (!G) return;
+      const g = G;
+      await playGap();
+      if (G !== g) return;
       return nextMoment();
     }
     G.accepte = true;
@@ -793,6 +911,12 @@ const FIN = {
     moqueur: ['Échec et mat… Ton roi a fini au tapis.'], gentil: ['Échec et mat… Ça arrive aux meilleurs. On repart !'],
     serieux: ['Échec et mat.'], extreme: ['MAT. Tu t\'es fait mater. Je n\'ai rien d\'autre à dire.'],
   },
+  coachMatGagne: {
+    moqueur: ['ÉCHEC ET MAT ! Son roi est au tapis. Évite quand même de danser sur l\'échiquier.', 'Mat ! Joli. Je ne pensais pas vivre assez vieux pour voir ça.'],
+    gentil: ['Échec et mat ! Magnifique, je suis tellement fier de toi !', 'Quel mat ! Tu as conclu la partie comme un grand !'],
+    serieux: ['Échec et mat. Conclusion propre.'],
+    extreme: ['Mat. Bon. Même une pendule arrêtée donne l\'heure juste deux fois par jour.', 'Échec et mat. Ne prends pas la grosse tête, il jouait comme une chaussette.'],
+  },
   coachGagne: {
     moqueur: ['Il jette l\'éponge ! Serre-lui la main, et évite de trop frimer.'], gentil: ['Bravo ! Quelle belle victoire, je suis fier de toi !'],
     serieux: ['Abandon de l\'adversaire. Victoire méritée.'], extreme: ['Il abandonne. Normal, il jouait encore plus mal que toi.'],
@@ -822,6 +946,12 @@ const FIN_EN = {
   coachMat: {
     moqueur: ['Checkmate… Your king hit the canvas.'], gentil: ['Checkmate… It happens to the best. Let\'s go again!'],
     serieux: ['Checkmate.'], extreme: ['MATE. You got mated. I have nothing else to say.'],
+  },
+  coachMatGagne: {
+    moqueur: ['CHECKMATE! His king is on the canvas. Try not to dance on the board.', 'Mate! Nice. I didn\'t think I would live long enough to see that.'],
+    gentil: ['Checkmate! Magnificent, I am so proud of you!', 'What a mate! You finished the game like a champion!'],
+    serieux: ['Checkmate. Clean finish.'],
+    extreme: ['Mate. Fine. Even a stopped clock is right twice a day.', 'Checkmate. Don\'t get a big head, he played like an old sock.'],
   },
   coachGagne: {
     moqueur: ['He throws in the towel! Shake his hand, and try not to show off too much.'], gentil: ['Bravo! What a lovely win, I am proud of you!'],
@@ -909,7 +1039,7 @@ async function endScene(score, mat, nulle) {
     coach('pensif', '…', 'tilt', true);
     await sleep(1600);
     if (!G) return;
-    coach(tone === 'extreme' ? 'blase' : tone === 'serieux' ? 'sage' : 'extase', tl(FIN.coachGagne), 'jump');
+    coach(tone === 'extreme' ? 'blase' : tone === 'serieux' ? 'sage' : 'extase', tl(mat ? FIN.coachMatGagne : FIN.coachGagne), 'jump');
   } else {
     oppSay(pick(nulle ? FIN.nulleFin : G.accepte ? FIN.nulleOk : FIN.nulleAuto));
     coach('pensif', '…', 'tilt', true);

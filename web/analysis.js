@@ -123,6 +123,25 @@ export function isSacrifice(mv) {
   return net <= -2;
 }
 
+// Coup « évident » : il peut être le seul bon coup, mais n'a rien de génial.
+// - reprise de matériel (on reprend sur la case où l'adversaire vient de prendre) ;
+// - prise d'une pièce au moins aussi forte que celle qui prend, ou d'une pièce non défendue ;
+// - sortie d'échec, ou position avec 3 coups légaux au plus (coup quasi forcé).
+export function isObvious(mv, prev) {
+  if (prev && prev.captured && mv.captured && prev.to === mv.to) return true;
+  if (mv.captured) {
+    const capVal = VAL[mv.captured];
+    if (capVal >= VAL[mv.piece]) return true;
+    const b = new Chess(mv.before);
+    const opp = mv.color === 'w' ? 'b' : 'w';
+    if (!b.attackers(mv.to, opp).length) return true;
+  }
+  const b = new Chess(mv.before);
+  if (b.inCheck()) return true;
+  if (b.moves().length <= 3) return true;
+  return false;
+}
+
 function accuracyOf(loss) {
   return Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
 }
@@ -156,7 +175,7 @@ export function classify(moves, evals) {
       const big = VAL[mv.promotion || mv.piece] >= 5;
       cls = big && (sacMate || (second != null && gap >= 15)) ? 'exceptionnel' : 'brillant';
     }
-    else if (isBest && second != null && gap >= 15 && before < 97 && after >= 35) cls = 'genial';
+    else if (isBest && second != null && gap >= 15 && before < 97 && after >= 35 && !isObvious(mv, moves[i - 1])) cls = 'genial';
     else if (isBest) cls = 'meilleur';
     else if (loss < 2) cls = 'excellent';
     else if (loss < 5) cls = 'bon';

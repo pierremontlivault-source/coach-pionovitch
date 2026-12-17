@@ -6,7 +6,7 @@
 import { Chess } from 'chess.js';
 import { Chessground } from 'chessground';
 import { classInfo, moveExpr, moveLine, pickFresh, verdict } from './coach.js';
-import { VAL, frSan, isSacrifice, uciToSan, winWhite } from './analysis.js';
+import { VAL, frSan, isObvious, isSacrifice, uciToSan, winWhite } from './analysis.js';
 import { explain } from './explain.js';
 import { byLang, isEn, tr } from './i18n.js';
 
@@ -337,6 +337,13 @@ async function playUserMove(mv) {
   await enginePlay();
 }
 
+// Coup joué juste avant m (pour reconnaître une reprise de matériel).
+function prevOf(m) {
+  const h = G.chess.history({ verbose: true });
+  const k = h.findIndex((x) => x.after === m.after && x.from === m.from && x.to === m.to);
+  return k > 0 ? h[k - 1] : null;
+}
+
 // Le coach évalue le coup joué (Stockfish) puis le commente.
 async function judge(fen, m, gen) {
   const pre = await G.pre;
@@ -364,7 +371,7 @@ async function judge(fen, m, gen) {
   if (after.isCheckmate()) cls = 'mat';
   else if (G.chess.history().length <= 16 && loss < 3 && !sac) cls = 'livre';
   else if ((best || loss < 1.5) && sac && win >= 40) cls = VAL[m.promotion || m.piece] >= 5 ? 'exceptionnel' : 'brillant';
-  else if (best && pre.gap >= 15 && pre.win < 97 && win >= 35) cls = 'genial';
+  else if (best && pre.gap >= 15 && pre.win < 97 && win >= 35 && !isObvious(m, prevOf(m))) cls = 'genial';
   else if (best) cls = 'meilleur';
   else if (loss < 2) cls = 'excellent';
   else if (loss < 5) cls = 'bon';
