@@ -9,6 +9,8 @@ import { initPlay, playBack } from './play.js';
 import { onlineModule } from './online.js';
 import { initPuzzles, puzzleBack } from './puzzles.js';
 import { initOpenings, openingBack } from './openings.js';
+import { initVariants, openFunHub, variantsBack } from './variants.js';
+import { gamesBack, initGames } from './games.js';
 import { applyStatic, getLang, setLang, tr } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
@@ -38,6 +40,8 @@ function back() {
   if (current.startsWith('play') && playBack()) return;
   if (current === 'puzzleGame' && puzzleBack()) return;
   if (current.startsWith('open') && openingBack()) return;
+  if ((current === 'funHub' || current === 'varSetup') && variantsBack()) return;
+  if (['ktGame', 'btList', 'btGame'].includes(current) && gamesBack()) return;
   if (current === 'home') return post({ type: 'exit' });
   if (current === 'progress') return cancelAnalysis();
   if (current === 'summary') return show('review');
@@ -612,5 +616,7 @@ initPlay({
 }, onlineModule);
 initPuzzles({ show, setCoach, say, settings, toast, confetti, sfx, current: () => current });
 initOpenings({ show, setCoach, say, settings, toast, confetti, sfx, current: () => current });
+initVariants({ show, setCoach, say, settings, toast, confetti, sfx, current: () => current }, onlineModule);
+initGames({ show, setCoach, say, settings, toast, confetti, sfx, current: () => current, openFunHub });
 // Démarre le moteur tout de suite, pour que la première analyse soit rapide.
 setTimeout(() => { if (!engine) engine = new Engine(); engine.ready.catch(() => { engine = null; }); }, 400);

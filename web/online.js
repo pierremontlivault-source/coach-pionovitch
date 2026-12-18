@@ -10,6 +10,7 @@ import {
 } from 'firebase/database';
 import { FIREBASE_CONFIG } from './firebaseConfig.js';
 import { isEn, tr } from './i18n.js';
+import { VAR_NOMS } from './varchess.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -26,6 +27,10 @@ let fb = null; // { app, auth, db }
 let S = null; // partie en cours : { code, role, uid, name, color, round }
 let subs = []; // écouteurs à couper
 let view = 'menu';
+// Où s'affiche le panneau et quelle variante on crée (Jouer = échecs classiques ; écran Variantes = 960, etc.).
+let cfg = { target: '#psOnline', variant: 'std', retour: null };
+const panel = () => $(cfg.target);
+const varNom = (v) => (VAR_NOMS[v] || VAR_NOMS.std)[isEn() ? 1 : 0];
 const opt = Object.assign({ cad: '10', col: 'h' }, (() => { try { return JSON.parse(localStorage.getItem(OPTS) || '{}'); } catch { return {}; } })());
 
 const G = () => C.play.G;
@@ -64,15 +69,16 @@ function readName() {
 const savedName = () => { try { return JSON.parse(localStorage.getItem(NAME) || '""'); } catch { return ''; } };
 function msg(t) { const el = $('#onMsg'); if (el) el.textContent = t; }
 
-function openPanel() {
+function openPanel(target = '#psOnline', variant = 'std', retour = null) {
+  if (view !== 'wait' || !S) cfg = { target, variant, retour };
   if (!FIREBASE_CONFIG) {
-    $('#psOnline').innerHTML = `<div class="onBox"><p>${tr('Bientôt disponible !', 'Coming soon!')}</p></div>`;
+    panel().innerHTML = `<div class="onBox"><p>${tr('Bientôt disponible !', 'Coming soon!')}</p></div>`;
     return;
   }
   if (view === 'wait' && S) return renderWait();
   view = 'menu';
   const seg = (id, items, cur) => `<div class="seg" id="${id}">${items.map(([v, t]) => `<button data-v="${v}" class="${v === cur ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-  $('#psOnline').innerHTML = `
+  panel().innerHTML = `
     <div id="onResume"></div>
     <label class="lbl" for="onName">${tr('Ton pseudo', 'Your nickname')}</label>
     <input type="text" id="onName" maxlength="16" autocomplete="off" value="${esc(savedName())}" placeholder="${tr('Pseudo', 'Nickname')}">
@@ -133,7 +139,7 @@ async function create() {
       const c = Array.from({ length: 4 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
       const r = await runTransaction(ref(fb.db, 'games/' + c), (cur) => {
         if (cur && cur.created > Date.now() - 12 * 3600e3) return undefined;
-        return { host: uid, hostName: name, hostColor, secs: +opt.cad * 60, status: 'wait', round: 1, created: Date.now() };
+        return { host: uid, hostName: name, hostColor, secs: +opt.cad * 60, status: 'wait', round: 1, created: Date.now(), variant: cfg.variant, ...C.play.nouvelleDonne(cfg.variant) };
       });
       if (r.committed) code = c;
     }
@@ -157,7 +163,7 @@ async function create() {
 }
 
 function renderWait() {
-  $('#psOnline').innerHTML = `<div class="onBox">
+  panel().innerHTML = `<div class="onBox">
     <p>${tr('Code de la partie', 'Game code')}</p>
     <div class="onCode">${esc(S.code)}</div>
     <button class="btn" id="onShare">📤 ${tr('Envoyer le code à mon ami', 'Send the code to my friend')}</button>
@@ -168,9 +174,10 @@ function renderWait() {
 }
 
 function share() {
+  const v = cfg.variant !== 'std' ? ` (${varNom(cfg.variant)})` : '';
   const text = tr(
-    `Viens jouer aux échecs avec moi sur Coach Pionovitch ! Code de la partie : ${S.code}\n${STORE_URL}`,
-    `Come and play chess with me on Coach Pionovitch! Game code: ${S.code}\n${STORE_URL}`,
+    `Viens jouer aux échecs${v} avec moi sur Coach Pionovitch ! Code de la partie : ${S.code}\n${STORE_URL}`,
+    `Come and play chess${v} with me on Coach Pionovitch! Game code: ${S.code}\n${STORE_URL}`,
   );
   if (window.ReactNativeWebView) { post({ type: 'share', text }); return; }
   if (navigator.share) { navigator.share({ text }).catch(() => {}); return; }
@@ -184,7 +191,7 @@ async function cancelWait() {
   clearSession();
   disconnect();
   view = 'menu';
-  openPanel();
+  openPanel(cfg.target, cfg.variant, cfg.retour);
 }
 
 async function join(raw) {
@@ -231,10 +238,16 @@ function start(g, resume = false) {
   $('#peAgain').disabled = false;
   const oppName = host ? g.guestName : g.hostName;
   S.name = host ? g.hostName : g.guestName;
+  const variant = g.variant || 'std';
   C.play.newGame({
     mode: 'ami', color: S.color, secs: g.secs || 0, oppName: '👤 ' + (oppName || tr('Ton ami', 'Your friend')), myName: S.name,
-    title: `${tr('En ligne', 'Online')} · ${S.code}`,
+    title: `${variant !== 'std' ? varNom(variant) + ' · ' : tr('En ligne', 'Online') + ' · '}${S.code}`,
+    variant, data: { start: g.start, seed: g.seed }, retour: cfg.variant === variant ? cfg.retour : null,
   });
+  if (!resume && variant !== 'std') {
+    const R = { 960: ['Pour roquer, pose ton roi sur ta tour.', 'To castle, put your king on your rook.'], placement: ['Posez vos pièces à tour de rôle, les Blancs commencent.', 'Place your pieces in turn, White starts.'], imposee: ['Joue la pièce tirée au sort à chaque coup.', 'Move the piece drawn at random each turn.'] }[variant];
+    if (R) setTimeout(() => C.play.oppSay(tr(R[0], R[1])), 1200);
+  }
   const st = G();
   if (resume && g.clock && st.clock) { st.clock.w = g.clock.w ?? st.clock.w; st.clock.b = g.clock.b ?? st.clock.b; }
   C.play.draw();
@@ -298,15 +311,18 @@ function start(g, resume = false) {
 function onMove(i, uci) {
   const s = G();
   if (!s || s.mode !== 'ami' || typeof uci !== 'string') return;
-  const n = s.chess.history().length;
+  const n = C.play.plies();
   if (i !== n) return; // coup déjà joué (le mien) ou hors d'ordre
-  try { C.play.applyRemoteMove({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); } catch {}
+  try {
+    if (uci.includes('@')) C.play.applyRemoteMove(uci); // pièce posée (placement libre)
+    else C.play.applyRemoteMove({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  } catch {}
 }
 
 function sendMove(m) {
   const s = G();
-  const i = s.chess.history().length - 1;
-  const upd = { [`moves/${i}`]: uciOf(m), draw: null };
+  const i = C.play.plies() - 1;
+  const upd = { [`moves/${i}`]: typeof m === 'string' ? m : uciOf(m), draw: null };
   if (s.clock) upd[`clock/${S.color}`] = Math.round(s.clock[S.color]);
   update(gref(), upd).catch(() => C.toast(tr('Coup non envoyé : vérifie ta connexion.', 'Move not sent: check your connection.')));
   S.drawSent = false;
@@ -363,7 +379,7 @@ function onRematch(r) {
       if (!g) return;
       update(gref(), {
         hostColor: other(g.hostColor), moves: null, result: null, draw: null, rematch: null, clock: null,
-        round: (g.round || 1) + 1, status: 'play',
+        round: (g.round || 1) + 1, status: 'play', ...C.play.nouvelleDonne(g.variant || 'std'),
       }).catch(() => {});
     });
   }

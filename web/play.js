@@ -9,6 +9,7 @@ import { classInfo, moveExpr, moveLine, pickFresh, verdict } from './coach.js';
 import { VAL, frSan, isObvious, isSacrifice, uciToSan, winWhite } from './analysis.js';
 import { explain } from './explain.js';
 import { byLang, isEn, tr } from './i18n.js';
+import { VarChess, depart960, roquesDe, RESERVE, ORDRE_PIECES, casesPosables, posable, fenPlacement, posePc, pieceImposee } from './varchess.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -152,15 +153,57 @@ function syncSetup() {
   else if (ami) $('#psOnline').innerHTML = `<div class="onBox"><p>${tr('Bientôt disponible !', 'Coming soon!')}</p></div>`;
 }
 
+// ---------- Variantes ----------
+// Données d'une partie de variante : position de départ (960), graine (pièce imposée).
+export function nouvelleDonne(variant) {
+  if (variant === '960') return { start: depart960().fen };
+  if (variant === 'imposee') return { seed: Math.random().toString(36).slice(2, 10) };
+  return {};
+}
+function etatVariante(variant, data = {}) {
+  if (variant === '960') {
+    const fen = data.start || depart960().fen;
+    return { chess: new VarChess(fen, roquesDe(fen)), startFen: fen };
+  }
+  if (variant === 'placement') {
+    return {
+      chess: new Chess('4k3/8/8/8/8/8/8/4K3 w - - 0 1'), phase: 'place',
+      place: { board: {}, reste: { w: { ...RESERVE }, b: { ...RESERVE } }, turn: 'w', sel: 'k', n: 0 },
+    };
+  }
+  if (variant === 'imposee') return { chess: new Chess(), seed: data.seed || nouvelleDonne('imposee').seed };
+  return { chess: new Chess() };
+}
+const PIECE_SYM = { w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' }, b: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' } };
+const PIECE_NOM = { k: ['Roi', 'King'], q: ['Dame', 'Queen'], r: ['Tour', 'Rook'], b: ['Fou', 'Bishop'], n: ['Cavalier', 'Knight'], p: ['Pion', 'Pawn'] };
+const pNom = (t) => PIECE_NOM[t][isEn() ? 1 : 0];
+// Nombre de « coups » joués, poses comprises (sert aussi d'index pour le mode en ligne).
+const plies = () => (G.phase === 'place' ? G.place.n : (G.nPlace || 0) + G.chess.history().length);
+// Coups permis : tous, ou seulement ceux de la pièce imposée.
+function imposee() {
+  if (G.variant !== 'imposee' || G.phase === 'place') return null;
+  const k = plies();
+  if (G.impK !== k) { G.impK = k; G.imp = pieceImposee(G.chess, G.seed, k); }
+  return G.imp;
+}
+function permis() {
+  const ms = G.chess.moves({ verbose: true });
+  const t = imposee();
+  return t ? ms.filter((m) => m.piece === t) : ms;
+}
+
 // ---------- Partie ----------
 function newGame(o) {
   stopClock();
   const gen = (G ? G.gen : 0) + 1;
+  const variant = o.variant || 'std';
   G = {
-    gen, chess: new Chess(), color: o.color, mode: o.mode, coach: o.mode === 'coach', niv: o.niv || null,
+    gen, color: o.color, mode: o.mode, coach: o.mode === 'coach', niv: o.niv || null,
     clock: o.secs ? { w: o.secs * 1000, b: o.secs * 1000, prev: 0 } : null,
     judged: [], hints: 0, takebacks: 0, over: false, busy: false, last: null,
     orient: o.color === 'w' ? 'white' : 'black', oppName: o.oppName, myName: o.myName || tr('Toi', 'You'), oppTag: o.oppTag || '',
+    variant, phase: 'play', c960: variant === '960', restart: o.restart || null, retour: o.retour || null,
+    ...etatVariante(variant, o.data || {}),
   };
   ctx.show('playGame');
   setupBoard();
@@ -171,11 +214,14 @@ function newGame(o) {
   $('#pgHint').style.display = G.coach ? '' : 'none';
   $('#pgUndo').style.display = G.coach ? '' : 'none';
   $('#pgOppSay').classList.remove('on');
+  $('#pgImpose').classList.toggle('on', variant === 'imposee');
+  $('#pgReserve').style.display = G.phase === 'place' ? '' : 'none';
   setEval(50);
   strips();
   startClock();
   return G;
 }
+const enLocal = () => G && G.mode === 'local';
 
 function startLocal() {
   const color = prefs.couleur === 'h' ? (Math.random() < 0.5 ? 'w' : 'b') : prefs.couleur;
@@ -198,36 +244,146 @@ function setupBoard() {
   if (cg) return;
   cg = Chessground($('#pgBoard'), {
     coordinates: true, animation: { enabled: true, duration: 220 },
-    movable: { free: false, showDests: true, events: { after: (o, d) => onUserMove(o, d) } },
+    movable: { free: false, showDests: true, rookCastle: false, events: { after: (o, d) => onUserMove(o, d) } },
     premovable: { enabled: false }, draggable: { enabled: true, showGhost: true },
     drawable: { enabled: false, visible: true }, highlight: { lastMove: true, check: true },
+    events: { select: (k) => onSelectSquare(k) },
   });
 }
-function dests(c) {
+function dests() {
   const m = new Map();
-  for (const mv of c.moves({ verbose: true })) {
+  for (const mv of permis()) {
     if (!m.has(mv.from)) m.set(mv.from, []);
     m.get(mv.from).push(mv.to);
   }
   return m;
 }
-const myTurnNow = () => G && !G.over && !G.busy && G.chess.turn() === G.color;
+const myTurnNow = () => G && !G.over && !G.busy && G.phase === 'play' && (enLocal() || G.chess.turn() === G.color);
+const COUL = (c) => (c === 'w' ? tr('les Blancs', 'White') : tr('les Noirs', 'Black'));
+const Coul = (c) => (c === 'w' ? tr('Les Blancs', 'White') : tr('Les Noirs', 'Black'));
 function draw(shapes = []) {
+  if (G.phase === 'place') return drawPlace();
   const c = G.chess;
   const mine = myTurnNow();
+  const tc = c.turn() === 'w' ? 'white' : 'black';
   cg.set({
-    fen: c.fen(), orientation: G.orient, turnColor: c.turn() === 'w' ? 'white' : 'black',
-    lastMove: G.last || undefined, check: c.inCheck() ? (c.turn() === 'w' ? 'white' : 'black') : false,
-    movable: { color: mine ? (G.color === 'w' ? 'white' : 'black') : undefined, dests: mine ? dests(c) : new Map() },
-    drawable: { autoShapes: shapes },
+    fen: c.fen(), orientation: G.orient, turnColor: tc,
+    lastMove: G.last || undefined, check: c.inCheck() ? tc : false,
+    movable: { color: mine ? (enLocal() ? tc : (G.color === 'w' ? 'white' : 'black')) : undefined, dests: mine ? dests() : new Map() },
+    drawable: { autoShapes: shapes }, highlight: { custom: new Map() },
   });
-  $('#pgTurn').textContent = G.over ? '' : c.turn() === G.color ? tr('À toi de jouer', 'Your move') : G.mode === 'ami' ? tr('Ton ami réfléchit…', 'Your friend is thinking…') : G.coach ? tr('Le maître réfléchit…', 'The master is thinking…') : tr('L\'ordinateur réfléchit…', 'The computer is thinking…');
+  $('#pgTurn').textContent = G.over ? '' : enLocal() ? tr(`Trait aux ${c.turn() === 'w' ? 'Blancs' : 'Noirs'}`, `${c.turn() === 'w' ? 'White' : 'Black'} to move`)
+    : c.turn() === G.color ? tr('À toi de jouer', 'Your move') : G.mode === 'ami' ? tr('Ton ami réfléchit…', 'Your friend is thinking…') : G.coach ? tr('Le maître réfléchit…', 'The master is thinking…') : tr('L\'ordinateur réfléchit…', 'The computer is thinking…');
+  if (G.variant === 'imposee') majImpose();
+}
+
+// ---------- Pièce imposée : bandeau avec la pièce tirée au sort ----------
+function majImpose() {
+  const el = $('#pgImpose');
+  const t = G.over ? null : imposee();
+  const col = G.chess.turn();
+  if (!t) { el.innerHTML = ''; return; }
+  const qui = enLocal() ? Coul(col) : col === G.color ? tr('Toi', 'You') : G.mode === 'ami' ? tr('Ton ami', 'Your friend') : tr('L\'ordinateur', 'The computer');
+  const fin = `<span class="sym">${PIECE_SYM[col][t]}</span><span><small>🎲 ${tr('Pièce imposée', 'Imposed piece')} · ${qui}</small><b>${pNom(t)}</b></span>`;
+  if (G.impShown === G.impK) { el.innerHTML = fin; return; }
+  // Petit tirage animé quand la pièce change.
+  G.impShown = G.impK;
+  const k = G.impK;
+  let i = 0;
+  const roll = () => {
+    if (!G || G.impK !== k) return;
+    if (i++ < 7) {
+      const r = ORDRE_PIECES[Math.floor(Math.random() * 6)];
+      el.innerHTML = `<span class="sym roll">${PIECE_SYM[col][r]}</span><span><small>🎲 ${tr('Tirage…', 'Drawing…')}</small><b>…</b></span>`;
+      setTimeout(roll, 70);
+    } else { el.innerHTML = fin; ctx.sfx.click(); }
+  };
+  roll();
+}
+
+// ---------- Placement libre : chacun pose une pièce à tour de rôle ----------
+const PL = () => G.place;
+const poseurLocal = () => (enLocal() ? PL().turn : G.color); // couleur que ce téléphone pose
+const monTourPose = () => G && !G.over && !G.busy && G.phase === 'place' && (enLocal() || PL().turn === G.color);
+function drawPlace() {
+  const P = PL();
+  const col = P.turn;
+  const moi = monTourPose();
+  if (moi && P.sel && !P.reste[col][P.sel]) P.sel = null;
+  if (moi && P.reste[col].k) P.sel = 'k';
+  const ok = moi && P.sel ? casesPosables(P.board, col, P.sel) : [];
+  cg.set({
+    fen: fenPlacement(P.board).split(' ')[0], orientation: G.orient, turnColor: col === 'w' ? 'white' : 'black',
+    lastMove: G.last || undefined, check: false, movable: { color: undefined, dests: new Map() },
+    drawable: { autoShapes: [] }, highlight: { custom: new Map(ok.map((s) => [s, 'pose-ok'])) },
+  });
+  const qui = enLocal() ? tr(`${Coul(col)} posent une pièce`, `${Coul(col)} place a piece`)
+    : moi ? tr('À toi de poser une pièce', 'Your turn to place a piece') : G.mode === 'ami' ? tr('Ton ami pose une pièce…', 'Your friend is placing a piece…') : tr('L\'ordinateur pose une pièce…', 'The computer is placing a piece…');
+  $('#pgTurn').textContent = `${qui} · ${P.n} / 32`;
+  // Réserve : les pièces qui restent à poser.
+  const rc = poseurLocal();
+  $('#pgReserve').innerHTML = ORDRE_PIECES.map((t) => {
+    const n = P.reste[rc][t];
+    const dis = !moi || !n || (P.reste[rc].k && t !== 'k');
+    return `<button data-t="${t}" class="${P.sel === t && moi ? 'on' : ''}" ${dis ? 'disabled' : ''}><span>${PIECE_SYM[rc][t]}</span><small>×${n}</small></button>`;
+  }).join('') + `<p>${P.reste[rc].k ? tr('Commence par poser ton roi.', 'Start by placing your king.') : tr('Choisis une pièce, puis une case en vert.', 'Pick a piece, then a green square.')}</p>`;
+  $$('#pgReserve button[data-t]').forEach((b) => b.addEventListener('click', () => { PL().sel = b.dataset.t; drawPlace(); }));
+}
+function onSelectSquare(k) {
+  if (!G || G.phase !== 'place' || !monTourPose()) return;
+  const P = PL();
+  if (!P.sel || !posable(P.board, P.turn, P.sel, k)) { setTimeout(drawPlace, 0); return; }
+  const t = P.sel;
+  poser(P.turn, t, k);
+  if (G.mode === 'ami') online.sendMove(`${t}@${k}`);
+}
+function poser(col, type, sq) {
+  const P = PL();
+  if (P.turn !== col || !P.reste[col][type] || !posable(P.board, col, type, sq)) return false;
+  P.board[sq] = { type, color: col };
+  P.reste[col][type]--;
+  P.n++;
+  P.turn = col === 'w' ? 'b' : 'w';
+  G.last = [sq];
+  ctx.sfx.click();
+  if (P.n >= 32) { finPlacement(); return true; }
+  if (enLocal()) { G.orient = P.turn === 'w' ? 'white' : 'black'; strips(); }
+  setTimeout(drawPlace, 0);
+  if (G.mode === 'ordi' && P.turn !== G.color) posePcTour();
+  return true;
+}
+async function posePcTour() {
+  const gen = G.gen;
+  G.busy = true;
+  drawPlace();
+  await sleep(380);
+  if (!G || gen !== G.gen || G.over) return;
+  const P = PL();
+  const p = posePc(P.board, P.turn, P.reste[P.turn]);
+  G.busy = false;
+  if (p) poser(P.turn, p.type, p.sq);
+}
+function finPlacement() {
+  const fen = fenPlacement(PL().board, 'w');
+  G.chess = new Chess(fen);
+  G.startFen = fen;
+  G.nPlace = 32;
+  G.phase = 'play';
+  $('#pgReserve').style.display = 'none';
+  G.last = null;
+  if (enLocal()) { G.orient = 'white'; strips(); }
+  ctx.toast(tr('Toutes les pièces sont posées : les Blancs commencent !', 'All pieces are placed: White starts!'));
+  if (G.mode === 'ordi' && G.color === 'b') enginePlay();
+  else myTurn();
 }
 function strips() {
-  const opp = G.color === 'w' ? 'b' : 'w';
+  // À deux sur le même téléphone, le bandeau du bas est celui du camp qui est en bas de l'échiquier.
+  const bas = enLocal() ? (G.orient === 'white' ? 'w' : 'b') : G.color;
+  const opp = bas === 'w' ? 'b' : 'w';
+  const nom = (col) => (col === G.color ? G.myName : G.oppName);
   const dot = (col) => `<span class="dot" style="background:${col === 'w' ? '#F4F0E6' : '#2A241E'}"></span>`;
-  $('#pgOpp').innerHTML = `${dot(opp)}<span class="nm">${esc(G.oppName)}</span>${G.oppTag ? `<span class="acc">${esc(G.oppTag)}</span>` : ''}<span class="clk" id="clk-${opp}"></span>`;
-  $('#pgMe').innerHTML = `${dot(G.color)}<span class="nm">${esc(G.myName)}</span><span class="clk" id="clk-${G.color}"></span>`;
+  $('#pgOpp').innerHTML = `${dot(opp)}<span class="nm">${esc(nom(opp))}</span>${G.oppTag && opp !== G.color ? `<span class="acc">${esc(G.oppTag)}</span>` : ''}<span class="clk" id="clk-${opp}"></span>`;
+  $('#pgMe').innerHTML = `${dot(bas)}<span class="nm">${esc(nom(bas))}</span><span class="clk" id="clk-${bas}"></span>`;
   renderClocks();
 }
 function setEval(winPlayer) {
@@ -302,11 +458,12 @@ function askPromotion(color) {
 }
 
 async function onUserMove(orig, dest) {
-  if (!G || G.over || G.chess.turn() !== G.color) return;
+  if (!G || G.over || G.phase !== 'play' || (!enLocal() && G.chess.turn() !== G.color)) return;
+  const col = G.chess.turn();
   const piece = G.chess.get(orig);
   let promotion;
   if (piece && piece.type === 'p' && (dest[1] === '8' || dest[1] === '1')) {
-    promotion = await askPromotion(G.color);
+    promotion = await askPromotion(col);
     if (!promotion) { draw(); return; }
   }
   playUserMove({ from: orig, to: dest, promotion });
@@ -317,11 +474,23 @@ async function playUserMove(mv) {
   const fenAvant = G.chess.fen();
   let m;
   try { m = G.chess.move(mv); } catch { draw(); return; }
-  G.last = [m.from, m.to];
+  G.last = G.c960 && m.castle ? [m.from, G.chess.kingSq(m.color)] : [m.from, m.to];
   G.busy = true;
   G.hintStep = 0;
   draw();
   renderClocks();
+  if (enLocal()) {
+    ctx.sfx.click();
+    G.busy = false;
+    if (checkEnd()) return;
+    // À deux sur le même téléphone : l'échiquier se tourne vers le joueur qui a le trait.
+    await sleep(350);
+    if (!G || gen !== G.gen) return;
+    G.orient = G.chess.turn() === 'w' ? 'white' : 'black';
+    strips();
+    draw();
+    return;
+  }
   if (G.mode === 'ami') {
     ctx.sfx.click();
     online.sendMove(m);
@@ -436,9 +605,13 @@ async function enginePlay() {
   const t0 = Date.now();
   let u;
   try {
-    const legal = c.moves({ verbose: true });
-    if (n.rand && Math.random() < n.rand) u = uciOf(legal[Math.floor(Math.random() * legal.length)]);
-    else u = (await ctx.getEngine().search(c.fen(), { depth: n.depth, movetime: n.ms, multipv: 1, skill: n.skill })).best;
+    const legal = permis();
+    const sm = G.variant === 'imposee' ? legal.map(uciOf) : null;
+    if (legal.length === 1) u = uciOf(legal[0]);
+    else if (n.rand && Math.random() < n.rand) u = uciOf(legal[Math.floor(Math.random() * legal.length)]);
+    else u = (await ctx.getEngine().search(c.fen(), { depth: n.depth, movetime: n.ms, multipv: 1, skill: n.skill, chess960: G.c960, searchmoves: sm })).best;
+    // Sécurité : le coup du moteur doit être permis (pièce imposée).
+    if (sm && !sm.includes(u)) u = sm[Math.floor(Math.random() * sm.length)];
   } catch {
     ctx.toast(tr('Le moteur ne répond pas.', 'The engine is not responding.'));
     return;
@@ -449,7 +622,7 @@ async function enginePlay() {
   if (!G || gen !== G.gen || G.over) return;
   if (!u || u === '(none)') { checkEnd(); return; }
   const m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
-  G.last = [m.from, m.to];
+  G.last = G.c960 && m.castle ? [m.from, c.kingSq(m.color)] : [m.from, m.to];
   G.shapes = null;
   ctx.sfx.click();
   if (checkEnd()) return;
@@ -499,13 +672,15 @@ function takeback() {
 async function offerDraw() {
   if (!G || G.over) return;
   if (G.mode === 'ami') { online.offerDraw(); return; }
+  if (enLocal()) { endGame(0.5, 'accord'); return; }
+  if (G.phase !== 'play') return;
   if (!myTurnNow()) { ctx.toast(tr('Attends ton tour pour proposer la nulle.', 'Wait for your turn to offer a draw.')); return; }
   const gen = G.gen;
   G.busy = true;
   draw(G.shapes || []);
   let w = 50;
   try {
-    const r = await ctx.getEngine().search(G.chess.fen(), { depth: 10, movetime: 600, multipv: 1, skill: 20 });
+    const r = await ctx.getEngine().search(G.chess.fen(), { depth: 10, movetime: 600, multipv: 1, skill: 20, chess960: G.c960 });
     w = lineWin(r.lines[0]);
   } catch {}
   if (!G || gen !== G.gen) return;
@@ -584,9 +759,12 @@ export function endGame(score, raison, extra) {
   draw(G.shapes || []);
   $('#pgTurn').textContent = '';
   const tone = ctx.settings.tone;
-  const title = score === 1 ? tr('Victoire !', 'Victory!') : score === 0 ? tr('Défaite', 'Defeat') : tr('Match nul', 'Draw');
+  // À deux sur le même téléphone, score = point de vue des Blancs.
+  const title = enLocal() ? (score === 0.5 ? tr('Match nul', 'Draw') : tr(`Victoire des ${score === 1 ? 'Blancs' : 'Noirs'} !`, `${score === 1 ? 'White' : 'Black'} wins!`))
+    : score === 1 ? tr('Victoire !', 'Victory!') : score === 0 ? tr('Défaite', 'Defeat') : tr('Match nul', 'Draw');
   let text = tr(RAISONS[raison][0], RAISONS[raison][1]) + ' ';
   let expr = score === 1 ? 'extase' : score === 0 ? (tone === 'gentil' ? 'bienveillant' : 'pleure') : 'sage';
+  if (enLocal()) expr = score === 0.5 ? 'sage' : 'extase';
   if (G.coach) {
     const acc = G.judged.length ? G.judged.reduce((s, j) => s + accuracyOf(j.loss), 0) / G.judged.length : 0;
     G.acc = acc;
@@ -596,24 +774,27 @@ export function endGame(score, raison, extra) {
     if (G.hints || G.takebacks) text += ' ' + tr(`(${G.hints} indice${G.hints > 1 ? 's' : ''}, ${G.takebacks} coup${G.takebacks > 1 ? 's' : ''} repris)`, `(${G.hints} hint${G.hints > 1 ? 's' : ''}, ${G.takebacks} move${G.takebacks > 1 ? 's' : ''} taken back)`);
     if (tone === 'extreme') expr = score === 1 ? 'choque' : 'blase';
   } else if (G.mode === 'ami') text += extra || '';
+  else if (enLocal()) text += tr('Belle partie à deux !', 'A fine game for two!');
   else text += pick(byLang(FIN_ORDI, FIN_ORDI_EN)[score]);
-  if (score === 1 && tone !== 'serieux') { ctx.confetti(100); ctx.sfx.fanfare(); }
-  else if (score === 0 && tone !== 'serieux' && tone !== 'gentil') ctx.sfx.trombone();
+  if (enLocal() ? score !== 0.5 && tone !== 'serieux' : score === 1 && tone !== 'serieux') { ctx.confetti(100); ctx.sfx.fanfare(); }
+  else if (!enLocal() && score === 0 && tone !== 'serieux' && tone !== 'gentil') ctx.sfx.trombone();
   setTimeout(() => {
     if (!G || !G.over) return;
     ctx.setCoach($('#peCoach'), expr, score === 1 ? 'jump' : 'nod');
     $('#peTitle').textContent = title;
     $('#peTitle').className = 'crTitle ' + (score === 1 ? 'victoire' : score === 0 ? 'defaite' : 'nulle');
     $('#peText').textContent = text;
-    $('#peAnalyse').style.display = G.chess.history().length >= 2 ? '' : 'none';
+    // Pas d'analyse en 960 (roques spéciaux) ni pendant le placement.
+    $('#peAnalyse').style.display = G.chess.history().length >= 2 && !G.c960 && G.phase === 'play' ? '' : 'none';
     $('#peAgain').textContent = G.mode === 'ami' ? tr('🔁 Revanche', '🔁 Rematch') : tr('🔁 Rejouer', '🔁 Play again');
     $('#playEnd').classList.add('on');
   }, 900);
 }
 
 function pgnOf() {
-  const c = new Chess();
+  const c = new Chess(G.startFen || undefined);
   for (const m of G.chess.history()) c.move(m);
+  if (G.startFen) { c.setHeader('SetUp', '1'); c.setHeader('FEN', G.startFen); }
   const me = G.myName === tr('Toi', 'You') ? tr('Joueur', 'Player') : G.myName;
   const opp = G.oppName.replace(/^[^\p{L}\p{N}]+/u, '');
   const d = new Date();
@@ -635,6 +816,7 @@ function analyseGame() {
 function again() {
   $('#playEnd').classList.remove('on');
   if (G && G.mode === 'ami') { online.rematch(); return; }
+  if (G && G.restart) { G.restart(); return; }
   startLocal();
 }
 
@@ -647,21 +829,24 @@ function showWhy() {
 
 function quitAsk() {
   if (!G || G.over) { leaveGame(); return; }
-  $('#pqTitle').textContent = G.mode === 'ami' ? tr('Quitter la partie ?', 'Leave the game?') : tr('Abandonner la partie ?', 'Resign the game?');
+  $('#pqTitle').textContent = G.mode === 'ami' || enLocal() ? tr('Quitter la partie ?', 'Leave the game?') : tr('Abandonner la partie ?', 'Resign the game?');
   $('#playQuit').classList.add('on');
 }
 function resign() {
   $('#playQuit').classList.remove('on');
   if (!G || G.over) return;
+  if (enLocal()) { leaveGame(); return; }
   if (G.mode === 'ami') online.resign();
   endGame(0, 'abandon');
 }
 function leaveGame() {
   stopClock();
+  const retour = G && G.retour;
   if (G) { G.gen++; G.over = true; }
   if (G && G.mode === 'ami') online.leave();
   ctx.getEngine().stop();
-  openSetup();
+  if (retour) retour();
+  else openSetup();
 }
 
 export function playBack() {
@@ -678,10 +863,19 @@ export function playBack() {
 // Accès pour le mode en ligne.
 export const playApi = {
   get G() { return G; },
-  newGame, draw: (s) => draw(s), checkEnd, endGame, strips, oppSay, startClock, stopClock, renderClocks,
+  newGame, draw: (s) => draw(s), checkEnd, endGame, strips, oppSay, startClock, stopClock, renderClocks, nouvelleDonne,
+  plies: () => plies(),
+  // Lance une partie de variante créée par newGame (ordinateur ou même téléphone).
+  begin() {
+    if (G.phase === 'place') { if (G.mode === 'ordi' && G.color === 'b') posePcTour(); else drawPlace(); return; }
+    if (G.mode === 'ordi' && G.color === 'b') enginePlay();
+    else myTurn();
+  },
   applyRemoteMove(mv) {
+    // Placement libre : « n@e4 » = cavalier posé en e4.
+    if (typeof mv === 'string' && mv.includes('@')) { poser(PL().turn, mv[0], mv.slice(2, 4)); return null; }
     const m = G.chess.move(mv);
-    G.last = [m.from, m.to];
+    G.last = G.c960 && m.castle ? [m.from, G.chess.kingSq(m.color)] : [m.from, m.to];
     ctx.sfx.click();
     if (!checkEnd()) { G.busy = false; draw(); }
     renderClocks();

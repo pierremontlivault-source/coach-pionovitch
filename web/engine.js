@@ -81,10 +81,12 @@ export class Engine {
   // Recherche générique, mise en file d'attente (une seule à la fois).
   // multipv = nombre de lignes ; skill = niveau de jeu Stockfish (0 à 20).
   // Résultat : { best, lines: [{ move, pv, cp | mate }] } du point de vue du camp qui a le trait.
-  search(fen, { depth = 12, movetime = 1500, multipv = 1, skill = 20 } = {}) {
+  // chess960 = mode 960 (roque « roi prend tour ») ; searchmoves = coups autorisés (pièce imposée).
+  search(fen, { depth = 12, movetime = 1500, multipv = 1, skill = 20, chess960 = false, searchmoves = null } = {}) {
     const run = () => new Promise((res) => {
       if (this.mpv !== multipv) { this.send('setoption name MultiPV value ' + multipv); this.mpv = multipv; }
       if (this.skill !== skill) { this.send('setoption name Skill Level value ' + skill); this.skill = skill; }
+      if (!!this.c960 !== chess960) { this.send('setoption name UCI_Chess960 value ' + chess960); this.c960 = chess960; }
       const lines = {};
       this.handler = (l) => {
         if (l.startsWith('info ') && l.includes(' pv ') && !l.includes('bound')) {
@@ -105,7 +107,7 @@ export class Engine {
         }
       };
       this.send('position fen ' + fen);
-      this.send(`go depth ${depth} movetime ${movetime}`);
+      this.send(`go depth ${depth} movetime ${movetime}${searchmoves && searchmoves.length ? ' searchmoves ' + searchmoves.join(' ') : ''}`);
     });
     const p = (this.queue || this.ready).then(run, run);
     this.queue = p.catch(() => {});
