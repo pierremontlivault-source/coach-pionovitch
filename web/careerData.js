@@ -63,42 +63,30 @@ export const NOMS = {
   },
 };
 
+// Tous les tournois sont ouverts dès le début, sauf les Candidats et le Championnat du monde (besoin = qualification).
 // Tournois. tier = niveau de difficulté (0 club … 5 mondial) ; K = vitesse de progression Elo.
 export const TOURNOIS = [
-  { id: 'club-interne', tier: 0, nom: 'Tournoi interne du club', emoji: '🏠', rondes: 5, elo: [800, 1150], K: 32, req: 0, type: 'Club' },
-  { id: 'club-coupe', tier: 0, nom: 'Coupe du club', emoji: '🏅', rondes: 5, elo: [950, 1300], K: 40, req: 1000, type: 'Club' },
-  { id: 'open-mineur', tier: 1, nom: 'Open mineur', emoji: '📋', rondes: 7, elo: [1200, 1700], K: 32, req: 1200, type: 'Mineur' },
-  { id: 'champ-national', tier: 1, nom: 'Championnat national', emoji: '🏆', rondes: 7, elo: [1650, 2150], K: 40, req: 1600, type: 'Majeur' },
-  { id: 'open-majeur', tier: 1, nom: 'Open international', emoji: '🌐', rondes: 7, elo: [1850, 2350], K: 32, req: 1800, type: 'Majeur' },
-  { id: 'inter-mineur', tier: 2, nom: 'Tournoi international B', emoji: '✈️', rondes: 7, elo: [2200, 2500], K: 20, req: 2150, type: 'Mineur' },
-  { id: 'inter-majeur', tier: 2, nom: 'Grand tournoi des maîtres', emoji: '👑', rondes: 7, elo: [2400, 2680], K: 28, req: 2350, type: 'Majeur' },
-  { id: 'continental', tier: 3, nom: '{continent}', emoji: '🌍', rondes: 7, elo: [2500, 2720], K: 24, req: 2480, type: 'Continental', qualif: 'candidats' },
-  { id: 'grand-prix', tier: 3, nom: 'Grand Prix mondial', emoji: '💎', rondes: 7, elo: [2620, 2790], K: 24, req: 2600, type: 'Majeur', qualif: 'candidats' },
-  { id: 'candidats', tier: 4, nom: 'Tournoi des Candidats', emoji: '⚔️', rondes: 7, elo: [2690, 2810], K: 20, req: 2650, besoin: 'candidats', type: 'Mondial', qualif: 'mondial' },
-  { id: 'mondial', tier: 4, nom: 'Championnat du monde', emoji: '🌟', rondes: 5, match: true, K: 20, req: 2650, besoin: 'mondial', type: 'Mondial' },
+  { id: 'club-interne', tier: 0, nom: 'Tournoi interne du club', emoji: '🏠', rondes: 5, elo: [800, 1150], K: 32, type: 'Club' },
+  { id: 'club-coupe', tier: 0, nom: 'Coupe du club', emoji: '🏅', rondes: 5, elo: [950, 1300], K: 40, type: 'Club' },
+  { id: 'open-mineur', tier: 1, nom: 'Open mineur', emoji: '📋', rondes: 7, elo: [1200, 1700], K: 32, type: 'Mineur' },
+  { id: 'champ-national', tier: 1, nom: 'Championnat national', emoji: '🏆', rondes: 7, elo: [1650, 2150], K: 40, type: 'Majeur' },
+  { id: 'open-majeur', tier: 1, nom: 'Open international', emoji: '🌐', rondes: 7, elo: [1850, 2350], K: 32, type: 'Majeur' },
+  { id: 'inter-mineur', tier: 2, nom: 'Tournoi international B', emoji: '✈️', rondes: 7, elo: [2200, 2500], K: 20, type: 'Mineur' },
+  { id: 'inter-majeur', tier: 2, nom: 'Grand tournoi des maîtres', emoji: '👑', rondes: 7, elo: [2400, 2680], K: 28, type: 'Majeur' },
+  { id: 'continental', tier: 3, nom: '{continent}', emoji: '🌍', rondes: 7, elo: [2500, 2720], K: 24, type: 'Continental', qualif: 'candidats' },
+  { id: 'grand-prix', tier: 3, nom: 'Grand Prix mondial', emoji: '💎', rondes: 7, elo: [2620, 2790], K: 24, type: 'Majeur', qualif: 'candidats' },
+  { id: 'candidats', tier: 4, nom: 'Tournoi des Candidats', emoji: '⚔️', rondes: 7, elo: [2690, 2810], K: 20, besoin: 'candidats', type: 'Mondial', qualif: 'mondial' },
+  { id: 'mondial', tier: 4, nom: 'Championnat du monde', emoji: '🌟', rondes: 5, match: true, K: 20, besoin: 'mondial', type: 'Mondial' },
 ];
 
+// moments = nombre de coups que le joueur joue lui-même dans une partie accélérée.
 export const NIVEAUX = [
-  { nom: 'Club', choix: 3, moments: 3 },
-  { nom: 'National', choix: 4, moments: 4 },
-  { nom: 'International', choix: 4, moments: 4 },
-  { nom: 'Continental', choix: 5, moments: 5 },
-  { nom: 'Mondial', choix: 5, moments: 5 },
+  { nom: 'Club', elo: 0, moments: 2 },
+  { nom: 'National', elo: 1200, moments: 3 },
+  { nom: 'International', elo: 2150, moments: 4 },
+  { nom: 'Continental', elo: 2480, moments: 5 },
+  { nom: 'Mondial', elo: 2650, moments: 6 },
 ];
-
-// Pertes visées (en % de chances de gain) pour les coups proposés autres que le meilleur.
-// Au club, les mauvais coups sont flagrants ; au niveau mondial, ils sont subtils.
-export const PIEGES = [
-  [[3, 12], [20, 100]],
-  [[0, 4], [6, 15], [15, 50]],
-  [[0, 4], [5, 12], [12, 35]],
-  [[0, 3], [1, 6], [4, 10], [6, 16]],
-  [[0, 3], [1, 5], [3, 8], [5, 12]],
-];
-
-// Avant chaque moment clé, l'adversaire commet une faute (perte visée en % de chances de gain)
-// qui crée une occasion tactique : gain de pièce, sacrifice, mat… Énorme au club, subtile au niveau mondial.
-export const GAFFES = [[22, 70], [16, 50], [12, 38], [9, 28], [7, 22]];
 
 export const TITRES = [
   [2500, 'GMI', 'Grand Maître International'],

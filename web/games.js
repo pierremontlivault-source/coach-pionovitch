@@ -2,7 +2,7 @@
 import { Chessground } from 'chessground';
 import { pickFresh } from './coach.js';
 import { isEn, tr } from './i18n.js';
-import { NIVEAUX_B, plateau, genMoves, make, etat, meilleurCoup, fenDe, sqName, sqIdx, mFrom, mTo } from './battle.js';
+import { NIVEAUX_B, plateau, genMoves, make, etat, meilleurCoup, etoiles, fenDe, sqName, sqIdx, mFrom, mTo } from './battle.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -345,7 +345,7 @@ function btFin() {
   if (e === 'win') {
     const reste = [...BTL.bd].filter((v) => v > 0).length;
     const perdues = BTL.depart - reste;
-    const st = perdues === 0 ? 3 : perdues === 1 ? 2 : 1;
+    const st = etoiles(BTL.depart, perdues);
     prog.bt[id] = Math.max(prog.bt[id] || 0, st);
     save();
     ctx.confetti(); ctx.sfx.fanfare();

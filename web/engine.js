@@ -88,6 +88,7 @@ export class Engine {
       if (this.skill !== skill) { this.send('setoption name Skill Level value ' + skill); this.skill = skill; }
       if (!!this.c960 !== chess960) { this.send('setoption name UCI_Chess960 value ' + chess960); this.c960 = chess960; }
       const lines = {};
+      const trace = []; // meilleur coup vu à chaque profondeur
       this.handler = (l) => {
         if (l.startsWith('info ') && l.includes(' pv ') && !l.includes('bound')) {
           const t = l.split(' ');
@@ -99,11 +100,12 @@ export class Engine {
           if (t[si + 1] === 'cp') line.cp = Number(t[si + 2]);
           else line.mate = Number(t[si + 2]);
           lines[k] = line;
+          if (k === 1) trace[Number(t[t.indexOf('depth') + 1])] = line.move;
         } else if (l.startsWith('bestmove')) {
           this.handler = null;
           const out = [];
           for (let k = 1; k <= multipv; k++) if (lines[k]) out.push(lines[k]);
-          res({ best: l.split(' ')[1], lines: out });
+          res({ best: l.split(' ')[1], lines: out, trace });
         }
       };
       this.send('position fen ' + fen);

@@ -135,7 +135,7 @@ export function afterTournoi(car, t, info) {
 // ---------- Rival ----------
 export function rivalJoue(car, def) {
   ensureStory(car);
-  return car.rival.etat === 'actif' && car.story.nbT >= 2 && !def.match && ['Majeur', 'Continental', 'Mondial'].includes(def.type);
+  return car.rival.etat === 'actif' && car.story.nbT >= 2 && !def.match && car.rival.elo >= def.elo[0] - 250 && ['Majeur', 'Continental', 'Mondial'].includes(def.type);
 }
 export function rivalAvant() {
   return { adv: S.pick(D().RIVAL_PARTIE.avant), coach: tl(D().COACH_RIVAL.avant) };

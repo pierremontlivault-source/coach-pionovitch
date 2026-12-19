@@ -11,6 +11,7 @@ import { initPuzzles, puzzleBack } from './puzzles.js';
 import { initOpenings, openingBack } from './openings.js';
 import { initVariants, openFunHub, variantsBack } from './variants.js';
 import { gamesBack, initGames } from './games.js';
+import { initManual, manualBack } from './manual.js';
 import { applyStatic, getLang, setLang, tr } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
@@ -42,6 +43,7 @@ function back() {
   if (current.startsWith('open') && openingBack()) return;
   if ((current === 'funHub' || current === 'varSetup') && variantsBack()) return;
   if (['ktGame', 'btList', 'btGame'].includes(current) && gamesBack()) return;
+  if (['handGame', 'posEdit', 'posView'].includes(current) && manualBack()) return;
   if (current === 'home') return post({ type: 'exit' });
   if (current === 'progress') return cancelAnalysis();
   if (current === 'summary') return show('review');
@@ -106,20 +108,7 @@ function resultChip(result, color) {
 $('#btnPgn').addEventListener('click', () => openImport('pgn'));
 $('#btnLichess').addEventListener('click', () => openImport('lichess'));
 $('#btnChesscom').addEventListener('click', () => openImport('chesscom'));
-$('#btnExemple').addEventListener('click', () => startAnalysis(exemple(), 'w'));
 document.addEventListener('pointerdown', () => sfx.unlock(), { once: true });
-
-const EXEMPLE = `[Event "Opéra de Paris"]
-[Date "1858.??.??"]
-[White "Paul Morphy"]
-[Black "Duc de Brunswick et comte Isouard"]
-[Result "1-0"]
-
-1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7
-8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7
-14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0`;
-
-const exemple = () => EXEMPLE.replace('Duc de Brunswick et comte Isouard', tr('Duc de Brunswick et comte Isouard', 'Duke of Brunswick and Count Isouard')).replace('Opéra de Paris', tr('Opéra de Paris', 'Paris Opera'));
 
 // ---------- Import ----------
 let impMode = 'pgn';
@@ -618,5 +607,9 @@ initPuzzles({ show, setCoach, say, settings, toast, confetti, sfx, current: () =
 initOpenings({ show, setCoach, say, settings, toast, confetti, sfx, current: () => current });
 initVariants({ show, setCoach, say, settings, toast, confetti, sfx, current: () => current }, onlineModule);
 initGames({ show, setCoach, say, settings, toast, confetti, sfx, current: () => current, openFunHub });
+initManual({
+  show, setCoach, say, settings, toast, sfx, startAnalysis, current: () => current,
+  getEngine: () => { if (!engine) engine = new Engine(); return engine; },
+});
 // Démarre le moteur tout de suite, pour que la première analyse soit rapide.
 setTimeout(() => { if (!engine) engine = new Engine(); engine.ready.catch(() => { engine = null; }); }, 400);

@@ -1,13 +1,15 @@
 // Mode carrière : créer son joueur, enchaîner les tournois (club → mondial),
-// jouer des « moments clés » en choisissant parmi 3 à 5 coups, viser la place de n°1 mondial.
+// jouer soi-même les coups importants de parties accélérées, viser la place de n°1 mondial.
 import { Chess } from 'chess.js';
 import { Chessground } from 'chessground';
 import { classInfo, coachSVG, moveExpr, moveLine, pickFresh } from './coach.js';
 import { afterTournoi, avatarFromName, closeNews, ensureStory, initStory, newsOpen, playInbox, pressOpen, pressePour, rivalApres, rivalAvant, rivalHubLine, rivalJoue, runPress } from './story.js';
 import { VAL, frSan, isObvious, isSacrifice, winWhite } from './analysis.js';
 import { explain, playLine } from './explain.js';
-import { GAFFES, MOIS, NIVEAUX, NOMS, OUVERTURES, PAYS, PIEGES, TITRES, TOURNOIS, continentNom, niveauNom, ouvNom, paysNom, resultats, titreAbr, titreNom, tournoiNomBrut, typeNom } from './careerData.js';
+import { MOIS, NIVEAUX, NOMS, OUVERTURES, PAYS, TITRES, TOURNOIS, continentNom, niveauNom, ouvNom, paysNom, resultats, titreAbr, titreNom, tournoiNomBrut, typeNom } from './careerData.js';
 import { byLang, isEn, tr } from './i18n.js';
+import { analyserPosition, avancer, coupSolide, evaluerCoup, tolerance } from './moments.js';
+import { annulerPromo, askPromotion } from './promo.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -28,8 +30,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const paysOf = (code) => PAYS.find((p) => p[0] === code) || PAYS[0];
 const drapeau = (code) => paysOf(code)[2];
 const lineWin = (l) => (!l ? 50 : l.mate != null ? (l.mate > 0 ? 100 : 0) : winWhite({ cp: l.cp }));
-const skillOf = (elo) => Math.max(0, Math.min(20, Math.round((elo - 700) / 105)));
-const uciOf = (m) => m.from + m.to + (m.promotion || '');
+const niveauElo = (elo) => NIVEAUX.filter((n) => elo >= n.elo).length - 1;
 const titreOf = (elo) => TITRES.find((t) => elo >= t[0]) || null;
 const dateTxt = (mois = car.mois) => MOIS()[mois % 12] + ' ' + (2026 + Math.floor(mois / 12));
 // Rang : « 3ᵉ » en français, « 3rd » en anglais.
@@ -219,8 +220,7 @@ function createCareer() {
 function tournoisDispo() {
   return TOURNOIS.map((t) => {
     let lock = '';
-    if (car.elo < t.req) lock = tr(`${t.req} Elo requis`, `${t.req} Elo required`);
-    else if (t.besoin && !car.qualif[t.besoin]) lock = t.besoin === 'candidats' ? tr('Qualification : top 3 au continental ou au Grand Prix', 'Qualification: top 3 at the continental or the Grand Prix') : tr('Qualification : gagner le tournoi des Candidats', 'Qualification: win the Candidates Tournament');
+    if (t.besoin && !car.qualif[t.besoin]) lock = t.besoin === 'candidats' ? tr('Qualification : top 3 au continental ou au Grand Prix', 'Qualification: top 3 at the continental or the Grand Prix') : tr('Qualification : gagner le tournoi des Candidats', 'Qualification: win the Candidates Tournament');
     return { ...t, nom: tNom(t), lock };
   });
 }
@@ -233,8 +233,10 @@ function openHub(fresh) {
   const titre = titreOf(car.eloMax);
   const rang = rangMondial();
   const dispo = tournoisDispo();
-  const tierMax = Math.max(...dispo.filter((t) => !t.lock).map((t) => t.tier));
-  const next = dispo.find((t) => t.lock && t.req > car.elo);
+  const tier = niveauElo(car.elo);
+  const next = NIVEAUX[tier + 1];
+  // Tournoi conseillé : celui dont la moyenne est la plus proche du joueur (un peu au-dessus).
+  const conseil = dispo.filter((t) => !t.lock && !t.match).sort((a, b) => Math.abs((a.elo[0] + a.elo[1]) / 2 - car.elo - 60) - Math.abs((b.elo[0] + b.elo[1]) / 2 - car.elo - 60))[0];
   $('#hubCard').innerHTML = `
     <div class="hubAv">${avatarSVG(car.avatar)}</div>
     <div class="hubInfo">
@@ -243,7 +245,7 @@ function openHub(fresh) {
       <div class="hubElo"><b>${car.elo}</b> Elo <span>${rang ? `· ${rang === 1 ? tr('👑 N°1 mondial', '👑 World No. 1') : tr(`${ord(rang)} mondial`, `world ${ord(rang)}`)}` : tr('· non classé mondialement', '· not in the world ranking')}</span></div>
       <div class="hubSub">${car.bilan.v} ${tr('V', 'W')} · ${car.bilan.n} ${tr('N', 'D')} · ${car.bilan.d} ${tr('D', 'L')}${car.champion ? tr(' · 🌟 Champion du monde', ' · 🌟 World Champion') : ''}</div>
     </div>`;
-  $('#hubLevel').innerHTML = `${tr('Niveau :', 'Level:')} <b>${niveauNom(tierMax)}</b>${next ? ` · ${tr('prochain palier :', 'next step:')} ${esc(next.nom)} (${next.req} Elo)` : ''}`;
+  $('#hubLevel').innerHTML = `${tr('Niveau :', 'Level:')} <b>${niveauNom(tier)}</b>${next ? ` · ${tr('prochain palier :', 'next step:')} ${niveauNom(tier + 1)} (${next.elo} Elo)` : ''}`;
   let html = '';
   if (car.tournoi && !car.tournoi.fini) {
     const t = car.tournoi;
@@ -252,8 +254,8 @@ function openHub(fresh) {
   html += dispo.map((t) => `<button class="tCard ${t.lock ? 'lock' : ''}" data-t="${t.id}" ${t.lock || (car.tournoi && !car.tournoi.fini) ? 'disabled' : ''}>
       <span class="em">${t.lock ? '🔒' : t.emoji}</span>
       <div class="t"><div class="n">${esc(t.nom)}</div>
-      <div class="d">${t.lock ? esc(t.lock) : `${t.match ? tr('Match en ' + t.rondes + ' parties', t.rondes + '-game match') : t.rondes + tr(' rondes', ' rounds')} · ${tr('adversaires', 'opponents')} ${t.match ? car.mondial[0].elo : t.elo[0] + '–' + t.elo[1]} · ${NIVEAUX[t.tier].choix} ${tr('coups proposés', 'move choices')}`}</div></div>
-      <span class="typ ${t.type === 'Majeur' || t.type === 'Mondial' || t.type === 'Continental' ? 'maj' : ''}">${typeNom(t.type)}${t.K >= 32 ? ' ⚡' : ''}</span></button>`).join('');
+      <div class="d">${t.lock ? esc(t.lock) : `${t.match ? tr('Match en ' + t.rondes + ' parties', t.rondes + '-game match') : t.rondes + tr(' rondes', ' rounds')} · ${tr('adversaires', 'opponents')} ${t.match ? car.mondial[0].elo : t.elo[0] + '–' + t.elo[1]} · ${NIVEAUX[t.tier].moments} ${tr('coups à jouer', 'moves to play')}`}</div>${t.lock ? '' : defi(t, t.id === conseil.id)}</div>
+      <span class="typ ${t.type === 'Majeur' || t.type === 'Mondial' || t.type === 'Continental' ? 'maj' : ''}">${typeNom(t.type)}</span></button>`).join('');
   $('#hubList').innerHTML = html;
   $$('#hubList [data-t]').forEach((b) => b.addEventListener('click', () => startTournoi(b.dataset.t)));
   const r = $('#hubList [data-resume]');
@@ -261,12 +263,20 @@ function openHub(fresh) {
   ctx.show('careerHub');
   if (fresh) {
     ctx.setCoach($('#hubCoach'), 'content', 'jump');
-    ctx.say($('#hubBubble'), tr(`Bienvenue, ${car.prenom} ! Je serai ton entraîneur. Premier objectif : le tournoi de ton club. Dernier objectif : numéro 1 mondial.`, `Welcome, ${car.prenom}! I will be your coach. First goal: your club tournament. Final goal: world number 1.`));
+    ctx.say($('#hubBubble'), tr(`Bienvenue, ${car.prenom} ! Je serai ton entraîneur. Commence par ton club, ou vise plus haut tout de suite : battre plus fort que toi rapporte beaucoup d'Elo. Dernier objectif : numéro 1 mondial.`, `Welcome, ${car.prenom}! I will be your coach. Start at your club, or aim higher right away: beating stronger players earns a lot of Elo. Final goal: world number 1.`));
   } else {
     ctx.setCoach($('#hubCoach'), 'sage', 'nod');
     ctx.say($('#hubBubble'), hubLine(rang), true);
   }
   playInbox(car);
+}
+// Petite étiquette : tournoi conseillé, ou tournoi ambitieux (plus risqué, mais qui rapporte plus).
+function defi(t, conseille) {
+  if (conseille) return `<div class="d defi ok">👍 ${tr('Conseillé pour toi', 'Recommended for you')}</div>`;
+  const ecart = (t.match ? car.mondial[0].elo : (t.elo[0] + t.elo[1]) / 2) - car.elo;
+  if (ecart > 700) return `<div class="d defi dur">🔥 ${tr('Très difficile · énorme gain d\'Elo', 'Very hard · huge Elo gain')}</div>`;
+  if (ecart > 250) return `<div class="d defi dur">🚀 ${tr('Ambitieux · gros gain d\'Elo', 'Ambitious · big Elo gain')}</div>`;
+  return '';
 }
 function hubLine(rang) {
   if (car.n1) return tr('Tu es numéro 1 mondial. Reste au sommet !', 'You are world number 1. Stay at the top!');
@@ -276,7 +286,7 @@ function hubLine(rang) {
   if (car.qualif.mondial) return tr('Tu es qualifié pour le Championnat du monde. C\'est le moment !', 'You are qualified for the World Championship. This is the moment!');
   if (car.qualif.candidats) return tr('Tu es qualifié pour le tournoi des Candidats. Le titre mondial se joue là.', 'You are qualified for the Candidates Tournament. The world title is decided there.');
   const t = titreOf(car.eloMax);
-  return t ? tr(`${titreNom(t)}… Pas mal. Continue de grimper.`, `${titreNom(t)}… Not bad. Keep climbing.`) : tr('Choisis ton prochain tournoi. Les tournois ⚡ font gagner (et perdre) l\'Elo plus vite.', 'Pick your next tournament. ⚡ tournaments make you win (and lose) Elo faster.');
+  return t ? tr(`${titreNom(t)}… Pas mal. Continue de grimper.`, `${titreNom(t)}… Not bad. Keep climbing.`) : tr('Choisis ton prochain tournoi. Plus tes adversaires sont forts, plus une victoire rapporte d\'Elo.', 'Pick your next tournament. The stronger your opponents, the more Elo a win earns.');
 }
 const fmtPts = (p) => (p % 1 ? Math.floor(p) + '½' : String(p)).replace(/^0½/, '½');
 const me = (t) => t.joueurs.find((j) => j.moi);
@@ -329,7 +339,7 @@ function openTour() {
   $('#tourTitle').textContent = nomT(t);
   const m = me(t);
   const opp = t.fini ? null : t.joueurs[t.ordre[t.ronde]];
-  let head = `<div class="tourHead"><span class="em">${t.emoji}</span><div><div class="n">${esc(nomT(t))}</div><div class="d">${t.match ? tr('Partie', 'Game') : tr('Ronde', 'Round')} ${Math.min(t.ronde + 1, t.rondes)} ${tr('sur', 'of')} ${t.rondes} · ${NIVEAUX[t.tier].choix} ${tr('coups proposés', 'move choices')} · ${NIVEAUX[t.tier].moments} ${tr('moments clés par partie', 'key moments per game')}</div></div></div>`;
+  let head = `<div class="tourHead"><span class="em">${t.emoji}</span><div><div class="n">${esc(nomT(t))}</div><div class="d">${t.match ? tr('Partie', 'Game') : tr('Ronde', 'Round')} ${Math.min(t.ronde + 1, t.rondes)} ${tr('sur', 'of')} ${t.rondes} · ${NIVEAUX[t.tier].moments} ${tr('coups à jouer par partie', 'moves to play per game')}</div></div></div>`;
   if (t.fini) {
     head += `<div class="tourEnd">${t.finTxt}</div>`;
   } else {
@@ -380,7 +390,9 @@ function endRound(score) {
   const opp = t.joueurs[oppIdx];
   const m = me(t);
   const exp = 1 / (1 + 10 ** ((opp.elo - car.elo) / 400));
-  const delta = Math.round(t.K * (score - exp));
+  // Bon résultat contre plus fort que soi : progression accélérée (jusqu'à 4 fois plus d'Elo).
+  const bonus = score > exp ? Math.min(4, Math.max(1, 1 + (opp.elo - car.elo) / 250)) : 1;
+  const delta = Math.round(t.K * bonus * (score - exp));
   car.elo = Math.max(100, car.elo + delta);
   car.eloMax = Math.max(car.eloMax, car.elo);
   m.elo = car.elo;
@@ -463,17 +475,18 @@ async function startGame() {
     const ra = rivalAvant();
     oppSay(ra.adv);
     coach('fier', ra.coach + ' ' + couleurTxt(), 'nod');
-  } else coach('pensif', `${ouvNom(ouv)}. ${couleurTxt()} ${tr('Je prépare le premier moment clé…', 'I am preparing the first key moment…')}`);
+  } else coach('pensif', `${ouvNom(ouv)}. ${couleurTxt()} ${tr('La partie commence, tu joueras les coups importants.', 'The game begins, you will play the important moves.')}`);
   updateBoard();
   try {
     const eng = ctx.getEngine();
     await eng.ready;
     // Laisser le temps de lire la provocation du rival.
-    if (G.rival) await sleep(Math.max(0, 4500 - (Date.now() - G.t0)));
-    planMoments();
     const g = G;
+    if (G.rival) await sleep(Math.max(0, 4500 - (Date.now() - G.t0)));
+    if (partie(g)) return;
+    planMoments();
     await playGap();
-    if (G !== g) return;
+    if (partie(g)) return;
     await nextMoment();
   } catch (e) {
     ctx.toast(tr('Le moteur ne répond pas : ', 'The engine is not responding: ') + (e.message || e));
@@ -489,7 +502,8 @@ function stripHTML(nom, pays, elo, col) {
 function setupBoard() {
   if (!cg) {
     cg = Chessground($('#gBoard'), {
-      viewOnly: true, coordinates: true, animation: { enabled: true, duration: 250 },
+      movable: { free: false, color: undefined, showDests: true, events: { after: (a, b) => coupJoue(a, b) } },
+      premovable: { enabled: false }, draggable: { enabled: true, showGhost: true }, coordinates: true, animation: { enabled: true, duration: 250 },
       drawable: { enabled: false, visible: true }, highlight: { lastMove: true, check: true },
     });
   }
@@ -500,7 +514,7 @@ function updateBoard(fen, lastMove, shapes = []) {
     fen: c.fen(), orientation: G.color === 'w' ? 'white' : 'black',
     lastMove: lastMove || G.last, turnColor: c.turn() === 'w' ? 'white' : 'black',
     check: c.inCheck() ? (c.turn() === 'w' ? 'white' : 'black') : false,
-    drawable: { autoShapes: shapes },
+    movable: { color: undefined, dests: new Map() }, drawable: { autoShapes: shapes },
   });
 }
 function setEval(winPlayer) {
@@ -510,12 +524,11 @@ function setEval(winPlayer) {
 }
 const over = () => G.chess.isGameOver();
 
-async function enginePly(skill, delay = 420, depth = 6 + G.tier, movetime = 250) {
+async function enginePly(delay, depth, movetime, tol = 0) {
   const g = G;
-  const eng = ctx.getEngine();
-  const r = await eng.search(G.chess.fen(), { depth, movetime, multipv: 1, skill });
-  if (G !== g) return;
-  playUci(r.best);
+  const s = await coupSolide(search, G.chess.fen(), tol, depth, movetime);
+  if (partie(g)) return;
+  playUci(s.uci);
   if (delay) { updateBoard(); await sleep(delay); }
 }
 function playUci(u) {
@@ -530,9 +543,12 @@ const plyNo = () => G.chess.history().length;
 function planMoments() {
   const T = G.total;
   const first = rint(18, 24);
-  const last = rint(50, 60);
+  const last = rint(48, 58);
   G.plan = Array.from({ length: T }, (_, k) => Math.round(first + (T === 1 ? 0 : (k * (last - first)) / (T - 1))));
 }
+const search = (fen, o) => ctx.getEngine().search(fen, o);
+// Vrai si la partie g n'est plus à l'écran (quittée ou terminée).
+const partie = (g) => G !== g || g.quitte;
 
 const SUITE = {
   fr: ['La partie continue…', 'Les coups s\'enchaînent…', 'Je regarde la suite de la partie…', 'Ça manœuvre de chaque côté…'],
@@ -540,64 +556,21 @@ const SUITE = {
 };
 
 // Joue la partie (visible, en accéléré) jusqu'au prochain moment clé.
-// Juste avant, l'adversaire commet une faute qui crée une occasion tactique.
+// Les deux camps jouent des coups solides ; l'adversaire finit par jouer un coup plausible
+// dont la réponse est difficile à trouver (voir moments.js).
 async function playGap() {
   const g = G;
-  const tgt = Math.max((G.plan || [])[G.idx] || plyNo() + rint(6, 10), plyNo() + 3);
-  // Entre deux moments, les deux camps jouent à force égale : ce sont les moments clés qui décident.
-  const skill = Math.min(20, Math.max(8, skillOf((car.elo + G.opp.elo) / 2) + 5));
+  const ply = Math.max((G.plan || [])[G.idx] || plyNo() + rint(6, 10), plyNo() + 3);
   $('#gStep').textContent = tr('La partie continue…', 'The game goes on…');
   $('#gChoices').innerHTML = '';
   if (G.idx > 0 || !G.rival) coach('pensif', pick(isEn() ? SUITE.en : SUITE.fr), 'tilt', true);
-  while (G === g && !over() && (plyNo() < tgt - 1 || G.chess.turn() === G.color)) {
-    const r = await ctx.getEngine().search(G.chess.fen(), { depth: 6 + G.tier, movetime: 250, multipv: 1, skill });
-    if (G !== g) return;
-    const l = r.lines[0];
-    // Un mat se présente pour le joueur : c'est à lui de le trouver, moment clé tout de suite.
-    if (G.chess.turn() === G.color && l && l.mate > 0 && l.mate <= 3) { G.mateNext = true; return; }
-    playUci(r.best);
-    updateBoard();
-    await sleep(170);
-  }
-  if (G !== g || over()) return;
-  await provoke();
-  if (G === g) updateBoard();
-}
-
-// L'adversaire choisit un coup fautif (parmi tous ses coups, évalués par Stockfish) :
-// de préférence un coup qui permet une prise, un échec, une promotion… ou un mat (fréquent sous 1500 Elo).
-async function provoke() {
-  const g = G;
-  const fen = G.chess.fen();
-  const legal = G.chess.moves().length;
-  const r = await ctx.getEngine().search(fen, { depth: 8, movetime: 1600, multipv: Math.min(40, legal), skill: 20 });
-  if (G !== g) return;
-  const lines = r.lines.filter((l) => l.move && l.pv);
-  if (!lines.length) return enginePly(skillOf(G.opp.elo));
-  const top = lineWin(lines[0]);
-  const [a, b] = GAFFES[G.tier];
-  const faible = G.opp.elo < 1500;
-  const wantMate = faible && Math.random() < (G.idx >= G.total - 1 ? 0.75 : 0.35);
-  let best = null;
-  for (const l of lines) {
-    const loss = top - lineWin(l);
-    let s = loss < a ? (a - loss) * 2 : loss > b ? loss - b : 0;
-    const matable = l.mate != null && l.mate < 0;
-    if (matable) s = wantMate ? -40 : faible ? s : s + 25;
-    // Réponse tactique (prise, promotion, échec) : plus spectaculaire.
-    try {
-      const c = new Chess(fen);
-      c.move({ from: l.move.slice(0, 2), to: l.move.slice(2, 4), promotion: l.move[4] });
-      const rep = l.pv[1];
-      const rm = rep && c.move({ from: rep.slice(0, 2), to: rep.slice(2, 4), promotion: rep[4] });
-      if (rm && (rm.captured || rm.promotion || /[+#]/.test(rm.san))) s -= 8;
-    } catch {}
-    s += Math.random() * 3;
-    if (!best || s < best.s) best = { l, s };
-  }
-  playUci(best.l.move);
-  updateBoard();
-  await sleep(600);
+  const o = await avancer({
+    chess: G.chess, color: G.color, elo: G.opp.elo, ply, search, stop: () => partie(g), abandon: G.idx >= Math.ceil(G.total / 2),
+    jouer: async (u) => { if (partie(g)) return; playUci(u); updateBoard(); await sleep(170); },
+  });
+  if (partie(g) || !o) return;
+  if (o.mate) G.mateNext = true;
+  if (o.decide) G.decide = true;
 }
 
 function coach(expr, text, anim = 'nod', instant = false) {
@@ -608,27 +581,27 @@ function coach(expr, text, anim = 'nod', instant = false) {
 const INVITES = {
   moqueur: {
     normal: [
-      'À toi ! Quel coup joues-tu ?', 'Moment important. Prends ton temps.', 'Regarde bien la position avant de choisir.', 'Un de ces coups est bien meilleur que les autres…',
+      'À toi ! Quel coup joues-tu ?', 'Moment important. Prends ton temps.', 'Regarde bien toute la position avant de jouer.', 'Il y a un coup bien meilleur que les autres. Je ne dirai pas lequel.',
       'Attention, il y a un piège là-dedans. Je dis ça, je dis rien.', 'Réfléchis. Je sais, c\'est fatigant.', 'Allez, surprends-moi. En bien, si possible.',
-      'Je retiens mon souffle. À mon âge, ce n\'est pas prudent.', 'Choisis bien. Ton adversaire, lui, a déjà choisi de te faire souffrir.', 'Un coup est brillant, un autre est une catastrophe. Bonne chance !',
+      'Je retiens mon souffle. À mon âge, ce n\'est pas prudent.', 'Méfie-toi du premier coup qui te vient. Surtout venant de toi.', 'Son dernier coup a l\'air normal. L\'air, seulement…',
     ],
     dernier: ['Dernier moment clé. Tout se joue maintenant !', 'C\'est le moment décisif. Pas de gaffe, je t\'en supplie.', 'Dernière décision. Ne gâche pas tout, hein.'],
   },
   gentil: {
     normal: [
-      'À toi ! Prends ton temps, tu vas trouver.', 'Regarde bien chaque coup, je crois en toi.', 'Respire, observe, puis choisis. Tu en es capable !',
+      'À toi ! Prends ton temps, tu vas trouver.', 'Regarde bien tout l\'échiquier, je crois en toi.', 'Respire, observe, puis joue. Tu en es capable !',
       'Un beau coup se cache peut-être ici. À toi de le trouver !', 'Fais confiance à ton intuition.', 'Pas de stress, on avance ensemble.',
     ],
     dernier: ['Dernier moment clé ! Tu as très bien joué jusqu\'ici.', 'C\'est le moment décisif. Je suis sûr que tu vas trouver !'],
   },
   serieux: {
-    normal: ['À toi de jouer.', 'Analyse la position.', 'Compare les coups proposés.', 'Vérifie les menaces adverses avant de choisir.', 'Cherche le coup le plus précis.'],
+    normal: ['À toi de jouer.', 'Analyse la position.', 'Un seul coup est vraiment bon ici.', 'Vérifie les menaces adverses avant de jouer.', 'Cherche le coup le plus précis.'],
     dernier: ['Dernier moment clé.', 'Position décisive.'],
   },
   extreme: {
     normal: [
-      'Vas-y, choisis le mauvais coup. Je sais que tu en meurs d\'envie.', 'Un de ces coups est bon. Statistiquement, tu vas rater.', 'Je ferme les yeux. Préviens-moi quand c\'est fini.',
-      'Allez, montre-moi comment tu vas tout gâcher cette fois.', 'Prends ton temps. Ça ne t\'aidera pas, mais prends ton temps.', 'Même au hasard, tu as une chance sur trois. Profites-en.',
+      'Vas-y, joue le mauvais coup. Je sais que tu en meurs d\'envie.', 'Il y a un bon coup. Un seul. Statistiquement, tu vas rater.', 'Je ferme les yeux. Préviens-moi quand c\'est fini.',
+      'Allez, montre-moi comment tu vas tout gâcher cette fois.', 'Prends ton temps. Ça ne t\'aidera pas, mais prends ton temps.', 'Cette fois, personne ne te souffle les coups. Ça va être beau.',
     ],
     dernier: ['Dernier moment clé. Tu vas réussir à tout rater ? J\'ai parié que oui.', 'Moment décisif. Je prépare déjà mes reproches.'],
   },
@@ -636,27 +609,27 @@ const INVITES = {
 const INVITES_EN = {
   moqueur: {
     normal: [
-      'Your turn! What do you play?', 'Important moment. Take your time.', 'Look carefully at the position before choosing.', 'One of these moves is much better than the others…',
+      'Your turn! What do you play?', 'Important moment. Take your time.', 'Look at the whole position before you play.', 'One move is much better than the others. I will not say which.',
       'Careful, there is a trap in there. Just saying.', 'Think. I know, it is tiring.', 'Come on, surprise me. Pleasantly, if possible.',
-      'I am holding my breath. At my age, that is not wise.', 'Choose well. Your opponent has already chosen to make you suffer.', 'One move is brilliant, another is a disaster. Good luck!',
+      'I am holding my breath. At my age, that is not wise.', 'Beware of the first move that comes to mind. Especially to yours.', 'That last move looks normal. Looks, that is…',
     ],
     dernier: ['Last key moment. Everything is decided now!', 'This is the decisive moment. No blunder, I beg you.', 'Final decision. Don\'t ruin everything, eh.'],
   },
   gentil: {
     normal: [
-      'Your turn! Take your time, you will find it.', 'Look at each move carefully, I believe in you.', 'Breathe, look, then choose. You can do it!',
+      'Your turn! Take your time, you will find it.', 'Look at the whole board, I believe in you.', 'Breathe, look, then play. You can do it!',
       'A beautiful move may be hiding here. Go and find it!', 'Trust your intuition.', 'No stress, we are in this together.',
     ],
     dernier: ['Last key moment! You have played very well so far.', 'This is the decisive moment. I am sure you will find it!'],
   },
   serieux: {
-    normal: ['Your move.', 'Analyse the position.', 'Compare the candidate moves.', 'Check your opponent\'s threats before choosing.', 'Look for the most accurate move.'],
+    normal: ['Your move.', 'Analyse the position.', 'Only one move is really good here.', 'Check your opponent\'s threats before you play.', 'Look for the most accurate move.'],
     dernier: ['Last key moment.', 'Decisive position.'],
   },
   extreme: {
     normal: [
-      'Go on, pick the wrong move. I know you are dying to.', 'One of these moves is good. Statistically, you will miss it.', 'I am closing my eyes. Tell me when it is over.',
-      'Come on, show me how you will ruin it this time.', 'Take your time. It won\'t help, but take your time.', 'Even at random you have a one-in-three chance. Enjoy it.',
+      'Go on, play the wrong move. I know you are dying to.', 'There is a good move. Just one. Statistically, you will miss it.', 'I am closing my eyes. Tell me when it is over.',
+      'Come on, show me how you will ruin it this time.', 'Take your time. It won\'t help, but take your time.', 'Nobody is whispering the moves this time. This will be good.',
     ],
     dernier: ['Last key moment. Will you manage to blow it all? I bet you will.', 'Decisive moment. I am already preparing my reproaches.'],
   },
@@ -668,80 +641,47 @@ const MAT_INVITE = {
 };
 
 async function nextMoment() {
-  if (over()) return finishGame();
-  G.busy = true;
-  $('#gStep').textContent = `${tr('Moment clé', 'Key moment')} ${G.idx + 1} / ${G.total}`;
-  $('#gChoices').innerHTML = `<div class="muted" style="padding:8px">${tr('Le maître observe la position…', 'The master is studying the position…')}</div>`;
+  if (over() || G.decide) return finishGame();
+  $('#gStep').textContent = `${tr('À toi de jouer', 'Your move')} · ${tr('coup', 'move')} ${G.idx + 1} / ${G.total}`;
+  $('#gChoices').innerHTML = `<div class="muted gLibre">${G.color === 'w' ? tr('Tu as les Blancs : joue le coup que tu veux.', 'You are White: play any move you like.') : tr('Tu as les Noirs : joue le coup que tu veux.', 'You are Black: play any move you like.')}</div>`;
   $('#gActions').innerHTML = '';
-  const cands = await buildCandidates(G.chess.fen());
-  G.cands = cands;
-  G.busy = false;
-  setEval(G.bestWin);
   $('#gOppSay').classList.remove('on');
   const IV = byLang(INVITES, INVITES_EN);
   const P = IV[ctx.settings.tone] || IV.moqueur;
-  if (G.mateNext) coach('fier', pick(isEn() ? MAT_INVITE.en : MAT_INVITE.fr), 'tilt', true);
+  // Aux petits niveaux, le coach prévient qu'il y a un mat.
+  if (G.mateNext && G.opp.elo < 1800) coach('fier', pick(isEn() ? MAT_INVITE.en : MAT_INVITE.fr), 'tilt', true);
   else coach('pensif', pick(G.idx === G.total - 1 ? P.dernier : P.normal), 'tilt', true);
   G.mateNext = false;
-  $('#gChoices').innerHTML = cands.map((c, i) => `<button class="cand" data-i="${i}">${esc(frSan(c.san))}</button>`).join('');
-  $$('#gChoices .cand').forEach((b) => b.addEventListener('click', () => preview(+b.dataset.i)));
+  // Le moteur étudie la position pendant que le joueur réfléchit.
+  G.fenM = G.chess.fen();
+  G.pool = analyserPosition(search, G.fenM);
+  G.pool.catch(() => {});
+  G.busy = false;
   updateBoard();
+  libre();
 }
-
-async function buildCandidates(fen) {
-  const eng = ctx.getEngine();
-  const n = NIVEAUX[G.tier].choix;
-  const c = new Chess(fen);
-  const legal = c.moves({ verbose: true });
-  const r = await eng.search(fen, { depth: 10, movetime: 1200, multipv: Math.min(6, legal.length), skill: 20 });
-  const pool = r.lines.map((l) => ({ uci: l.move, win: lineWin(l), pv: l.pv.slice(0, 8), mate: l.mate }));
-  if (!pool.length) pool.push({ uci: r.best, win: 50, pv: [r.best] });
-  const known = new Set(pool.map((p) => p.uci));
-  const others = shuffle(legal.filter((m) => !known.has(uciOf(m)))).slice(0, Math.max(0, Math.min(4, n + 1)));
-  for (const m of others) {
-    const c2 = new Chess(fen);
-    c2.move(m);
-    let win;
-    let pv = [uciOf(m)];
-    let mate;
-    if (c2.isCheckmate()) { win = 100; mate = 1; }
-    else if (c2.isDraw()) win = 50;
-    else {
-      const r2 = await eng.search(c2.fen(), { depth: 8, movetime: 400, multipv: 1, skill: 20 });
-      const l2 = r2.lines[0];
-      win = 100 - lineWin(l2);
-      if (l2) { pv = pv.concat(l2.pv.slice(0, 7)); if (l2.mate != null) mate = -l2.mate; }
-    }
-    pool.push({ uci: uciOf(m), win, pv, mate });
+// Rend l'échiquier jouable : tous les coups légaux sont permis.
+function libre() {
+  const dests = new Map();
+  for (const m of G.chess.moves({ verbose: true })) {
+    if (!dests.has(m.from)) dests.set(m.from, []);
+    if (!dests.get(m.from).includes(m.to)) dests.get(m.from).push(m.to);
   }
-  const bestWin = pool[0].win;
-  G.bestWin = bestWin;
-  pool.forEach((p, i) => { p.loss = i === 0 ? 0 : Math.max(0, bestWin - p.win); p.best = i === 0; });
-  const chosen = [pool[0]];
-  const rest = pool.slice(1);
-  for (const [a, b] of PIEGES[G.tier].slice(0, n - 1)) {
-    let bestK = -1;
-    let bestD = Infinity;
-    rest.forEach((p, k) => {
-      if (chosen.includes(p)) return;
-      const d = p.loss < a ? a - p.loss : p.loss > b ? p.loss - b : 0;
-      if (d < bestD) { bestD = d; bestK = k; }
-    });
-    if (bestK >= 0) chosen.push(rest[bestK]);
+  cg.set({ movable: { color: G.color === 'w' ? 'white' : 'black', dests } });
+}
+async function coupJoue(from, to) {
+  const g = G;
+  if (!G || G.busy) return;
+  let promotion;
+  const p = G.chess.get(from);
+  if (p && p.type === 'p' && (to[1] === '8' || to[1] === '1')) {
+    G.busy = true;
+    promotion = await askPromotion(p.color);
+    if (partie(g)) return;
+    G.busy = false;
+    if (!promotion) { updateBoard(); libre(); return; }
   }
-  for (const p of rest) if (chosen.length < Math.min(n, pool.length) && !chosen.includes(p)) chosen.push(p);
-  // Écart entre le meilleur coup et le suivant : s'il est grand, le meilleur coup est « génial ».
-  const gap = pool.length > 1 ? Math.min(...pool.slice(1).map((p) => p.loss)) : 0;
-  const prev = G.chess.history({ verbose: true }).slice(-1)[0] || null;
-  for (const p of chosen) {
-    const c3 = new Chess(fen);
-    const mv = c3.move({ from: p.uci.slice(0, 2), to: p.uci.slice(2, 4), promotion: p.uci[4] });
-    p.mv = mv;
-    p.san = mv.san;
-    p.cls = classe(p, mv, c3, gap, prev);
-  }
-  G.bestSan = chosen[0].san;
-  return shuffle(chosen);
+  preview(from + to + (promotion || ''));
 }
 
 function classe(p, mv, after, gap = 0, prev = null) {
@@ -760,54 +700,84 @@ function classe(p, mv, after, gap = 0, prev = null) {
   return 'catastrophe';
 }
 
-function preview(i) {
+function preview(uci) {
   if (G.busy) return;
-  const p = G.cands[i];
-  G.sel = i;
-  $$('#gChoices .cand').forEach((b) => b.classList.toggle('sel', +b.dataset.i === i));
   const c = new Chess(G.chess.fen());
-  c.move({ from: p.uci.slice(0, 2), to: p.uci.slice(2, 4), promotion: p.uci[4] });
-  updateBoard(c.fen(), [p.mv.from, p.mv.to], [{ orig: p.mv.from, dest: p.mv.to, brush: 'blue' }]);
-  $('#gActions').innerHTML = `<div class="confirm"><span>${tr('Jouer', 'Play')} <b>${esc(frSan(p.san))}</b>${tr(' ?', '?')}</span><button class="btn" id="gOk">✓ ${tr('Valider', 'Confirm')}</button><button class="btn dark" id="gNo">✕</button></div>`;
+  const mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  G.sel = uci;
+  ctx.sfx.click();
+  updateBoard(c.fen(), [mv.from, mv.to], [{ orig: mv.from, dest: mv.to, brush: 'blue' }]);
+  $('#gActions').innerHTML = `<div class="confirm"><span>${tr('Jouer', 'Play')} <b>${esc(frSan(mv.san))}</b>${tr(' ?', '?')}</span><button class="btn" id="gOk">✓ ${tr('Valider', 'Confirm')}</button><button class="btn dark" id="gNo">✕</button></div>`;
   $('#gOk').addEventListener('click', validate);
   $('#gNo').addEventListener('click', () => {
+    if (G.busy) return;
     G.sel = null;
-    $$('#gChoices .cand').forEach((b) => b.classList.remove('sel'));
     $('#gActions').innerHTML = '';
     updateBoard();
+    libre();
   });
 }
 
-function validate() {
-  if (G.busy || G.sel == null) return;
+// Juge le coup choisi par rapport à l'analyse de la position.
+async function jugerCoup(fen, uci) {
+  const pool = (await G.pool).map((p) => ({ ...p }));
+  let p = pool.find((q) => q.uci === uci);
+  if (!p) { p = await evaluerCoup(search, fen, uci); pool.push(p); }
+  const bestWin = pool[0].win;
+  pool.forEach((q, i) => { q.best = i === 0; q.loss = i === 0 ? 0 : Math.max(0, bestWin - q.win); });
+  const gap = pool.length > 1 ? Math.min(...pool.slice(1).map((q) => q.loss)) : 0;
+  const prev = G.chess.history({ verbose: true }).slice(-1)[0] || null;
+  for (const q of pool) {
+    const c = new Chess(fen);
+    const mv = c.move({ from: q.uci.slice(0, 2), to: q.uci.slice(2, 4), promotion: q.uci[4] });
+    q.san = mv.san;
+    q.cls = classe(q, mv, c, gap, prev);
+  }
+  // Pour la revue : les 3 meilleurs coups, et celui du joueur.
+  return { p, best: pool[0], cands: pool.filter((q, i) => i < 3 || q === p) };
+}
+
+async function validate() {
+  if (G.busy || !G.sel) return;
   G.busy = true;
-  const p = G.cands[G.sel];
+  const g = G;
+  const uci = G.sel;
+  $('#gActions').innerHTML = `<div class="muted" style="padding:8px;text-align:center">${tr('Le maître juge ton coup…', 'The master is judging your move…')}</div>`;
   const fenAvant = G.chess.fen();
-  const m = G.chess.move({ from: p.uci.slice(0, 2), to: p.uci.slice(2, 4), promotion: p.uci[4] });
+  let J;
+  try { J = await jugerCoup(fenAvant, uci); } catch {
+    if (partie(g)) return;
+    ctx.toast(tr('Le moteur ne répond pas.', 'The engine is not responding.'));
+    G.pool = analyserPosition(search, fenAvant);
+    G.pool.catch(() => {});
+    G.busy = false;
+    return preview(uci);
+  }
+  if (partie(g)) return;
+  const { p, best, cands } = J;
+  const m = G.chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
   G.last = [m.from, m.to];
+  G.sel = null;
   G.log.push({
     cls: p.cls, san: p.san, loss: p.loss, fen: fenAvant, color: G.color, chosen: p.uci,
-    cands: G.cands.map((q) => ({ uci: q.uci, san: q.san, win: Math.round(q.win * 10) / 10, loss: Math.round(q.loss * 10) / 10, cls: q.cls, best: q.best, pv: q.pv || [q.uci], mate: q.mate })),
+    cands: cands.map((q) => ({ uci: q.uci, san: q.san, win: Math.round(q.win * 10) / 10, loss: Math.round(q.loss * 10) / 10, cls: q.cls, best: q.best, pv: q.pv || [q.uci], mate: q.mate })),
   });
   const tone = ctx.settings.tone;
-  const c = { cls: p.cls, best: frSan(G.bestSan), flags: {}, loss: p.loss };
+  const c = { cls: p.cls, best: frSan(best.san), flags: {}, loss: p.loss };
   const K = classInfo(p.cls, tone);
   updateBoard(undefined, G.last, [{ orig: m.to, customSvg: { html: ctx.badgeSVG(p.cls) } }]);
   setEval(p.win);
-  // Révèle la qualité de chaque coup proposé
-  $$('#gChoices .cand').forEach((b) => {
-    const q = G.cands[+b.dataset.i];
+  // Le coup joué et, s'il est différent, le meilleur coup.
+  $('#gChoices').innerHTML = (p === best ? [p] : [p, best]).map((q) => {
     const Q = classInfo(q.cls, tone);
-    b.disabled = true;
-    b.innerHTML = `${esc(frSan(q.san))} <span class="s" style="background:${Q.color}">${Q.sym}</span>`;
-    b.classList.toggle('bestC', q.best);
-  });
+    return `<button class="cand ${q.best ? 'bestC' : ''}" disabled>${esc(frSan(q.san))} <span class="s" style="background:${Q.color}">${Q.sym}</span>${q === p ? `<em class="toi">${tr('toi', 'you')}</em>` : ''}</button>`;
+  }).join('');
   const line = moveLine(c, true, tone, false).split('|').join(' ');
   ctx.setCoach($('#gCoach'), tone === 'serieux' ? 'sage' : moveExpr(c, true, tone), tone === 'serieux' ? '' : K.anim);
   ctx.say($('#gBubble'), `${K.sym} ${K.label} — ${line}`);
   ctx.effects(c, true, tone, $('#gBoard'));
   G.idx++;
-  // Coup qui mène à un mat rapide : un moment de plus, tout de suite, pour porter le coup final.
+  // Coup qui mène à un mat rapide : un coup de plus, tout de suite, pour porter le coup final.
   G.mateNext = !over() && p.mate > 0 && p.mate <= 3;
   if (G.mateNext) G.total = Math.max(G.total, G.idx + 1);
   const last = G.idx >= G.total || over();
@@ -822,15 +792,16 @@ async function advance() {
   try {
     if (G.mateNext) {
       // Mat en vue : l'adversaire se défend au mieux, puis on enchaîne sans attendre.
-      if (!over()) await enginePly(20, 500, 12, 500);
-      if (G !== g) return;
+      if (!over()) await enginePly(500, 12, 500);
+      if (partie(g)) return;
       return over() ? finishGame() : nextMoment();
     }
-    if (!over()) await enginePly(skillOf(G.opp.elo));
-    if (G !== g) return;
+    // L'adversaire répond sérieusement : une erreur se paie.
+    if (!over()) await enginePly(420, 12, 600, tolerance(G.opp.elo));
+    if (partie(g)) return;
     if (G.idx >= G.total || over()) return finishGame();
     await playGap();
-    if (G !== g) return;
+    if (partie(g)) return;
     await nextMoment();
   } catch (e) {
     ctx.toast(tr('Le moteur ne répond pas.', 'The engine is not responding.'));
@@ -847,16 +818,16 @@ async function finishGame() {
     $('#gStep').textContent = tr('Fin de la partie', 'End of the game');
     coach('pensif', tr('Je calcule le résultat final…', 'Working out the final result…'), 'tilt', true);
     const g = G;
-    const r = await ctx.getEngine().search(c.fen(), { depth: 12, movetime: 1500, multipv: 1, skill: 20 });
-    if (G !== g) return;
+    const r = await search(c.fen(), { depth: 13, movetime: 1500, multipv: 1, skill: 20 });
+    if (partie(g)) return;
     const l = r.lines[0];
     // Mat en vue : on joue la partie jusqu'à l'échec et mat (aux petits niveaux, on n'abandonne pas, on se fait mater).
     const matIn = l && l.mate != null ? Math.abs(l.mate) : 99;
     if (!G.playout && (matIn <= 3 || (matIn <= 8 && Math.min(G.opp.elo, car.elo) < 1800))) {
       G.playout = true;
       $('#gStep').textContent = tr('Vers l\'échec et mat…', 'Heading for checkmate…');
-      for (let i = 0; i < 24 && G === g && !c.isGameOver(); i++) await enginePly(20, 650, 14, 700);
-      if (G !== g) return;
+      for (let i = 0; i < 24 && G === g && !c.isGameOver(); i++) await enginePly(650, 14, 700);
+      if (partie(g)) return;
       return finishGame();
     }
     const w = lineWin(l);
@@ -865,18 +836,26 @@ async function finishGame() {
   setEval(winP);
   const score = winP >= 62 ? 1 : winP <= 38 ? 0 : 0.5;
   // Nulle proposée par l'adversaire : on peut refuser une fois, la partie continue alors.
+  // Un adversaire nettement plus fort ne propose pas la nulle : il veut gagner.
   if (score === 0.5 && !c.isGameOver() && !G.refus) {
-    const ok = await drawOffer(winP);
-    if (!G) return;
+    const g0 = G;
+    const fort = G.opp.elo - car.elo > 200;
+    if (fort) {
+      $('#gChoices').innerHTML = '';
+      oppSay(pick(byLang(PAS_NULLE, PAS_NULLE_EN)));
+      coach('doute', tr('La position est égale, mais il est mieux classé que toi : il veut gagner. Tiens bon !', 'The position is equal, but he is rated higher than you: he wants to win. Hold on!'), 'tilt', true);
+    }
+    const ok = fort ? false : await drawOffer(winP);
+    if (partie(g0)) return;
     if (!ok) {
       G.refus = true;
       G.total += rint(1, 2);
-      $('#gOppSay').classList.remove('on');
+      if (!fort) $('#gOppSay').classList.remove('on');
       await sleep(2200);
-      if (!G) return;
-      const g = G;
+      if (partie(g0)) return;
+      if (!fort) $('#gOppSay').classList.remove('on');
       await playGap();
-      if (G !== g) return;
+      if (partie(g0)) return;
       return nextMoment();
     }
     G.accepte = true;
@@ -965,6 +944,8 @@ const FIN_EN = {
 };
 const fin = () => byLang(FIN, FIN_EN);
 function oppSay(txt) { const el = $('#gOppSay'); el.textContent = tr('« ' + txt + ' »', '“' + txt + '”'); el.classList.add('on'); }
+const PAS_NULLE = ['La nulle ? Pas question. Je joue pour gagner.', 'C\'est égal… mais pas pour longtemps.', 'On continue. Je vais te montrer la différence entre nous.'];
+const PAS_NULLE_EN = ['A draw? No way. I play to win.', 'It is equal… but not for long.', 'Let\'s play on. I will show you the difference between us.'];
 const OFFRE = {
   moqueur: ['Il te propose la nulle. Position équilibrée : à toi de voir si tu te sens plus fort que lui…'],
   gentil: ['Il te propose la nulle. La position est équilibrée : accepter, c\'est un bon résultat, refuser, c\'est tenter ta chance. Les deux se défendent !'],
@@ -1101,7 +1082,7 @@ function rvGo(i) {
   R.i = i;
   const mo = R.moments[i];
   R.sel = Math.max(0, mo.cands.findIndex((q) => q.uci === mo.chosen));
-  $('#rvStep').textContent = `${tr('Moment clé', 'Key moment')} ${i + 1} / ${R.moments.length}`;
+  $('#rvStep').textContent = `${tr('Coup', 'Move')} ${i + 1} / ${R.moments.length}`;
   $('#rvPrev').disabled = i === 0;
   $('#rvNext').disabled = i === R.moments.length - 1;
   rvRender();
@@ -1170,6 +1151,7 @@ function showClassement() {
 }
 
 export function careerBack() {
+  if (annulerPromo()) return true;
   if (newsOpen()) { closeNews(); return true; }
   if (pressOpen()) return true;
   if ($('#careerSheet').classList.contains('on')) { $('#careerSheet').classList.remove('on'); return true; }
@@ -1208,6 +1190,7 @@ export function initCareer(c) {
     if (!G || !car.tournoi) return openHub();
     const before = car.elo;
     G.busy = true;
+    G.quitte = true;
     // Abandon contre le rival : le duel compte comme perdu (article et pique du rival).
     if (G.rival) G.rivalRes = rivalApres(car, 0, car.tournoi);
     const delta = endRound(0);

@@ -202,4 +202,27 @@ export const NIVEAUX_B = [
   { id: 13, w: 'Ra1 Rh1', b: rang(7) + ' Bc8 Bf8', prof: 3, bruit: 0.1, max: 60 },
   { id: 14, w: 'Qc1 Qd1 Qf1', b: rang(7) + ' ' + rang(6, 'cdef') + ' Ra8 Rh8', prof: 3, bruit: 0, max: 60 },
   { id: 15, w: 'Qd1 Bc1 Bf1', b: rang(7) + ' ' + rang(6) + ' Nb8 Ng8 Bc8 Bf8', prof: 3, bruit: 0, max: 70 },
+  // Deuxième série : l'ordinateur calcule plus loin et ses pièces sont plus fortes.
+  { id: 16, w: 'Ra1 Rd1 Rh1', b: rang(7) + ' Nb8 Ng8 Bc8', prof: 3, bruit: 0, max: 60 },
+  { id: 17, w: rang(2) + ' Qd1', b: rang(7) + ' Nb8 Ng8 Ra8', prof: 3, bruit: 0, max: 80 },
+  { id: 18, w: 'Qd1 Qe1', b: rang(7) + ' ' + rang(6), prof: 3, bruit: 0, max: 60 },
+  { id: 19, w: 'Bb1 Bc1 Bd1 Be1 Bf1 Bg1', b: rang(7) + ' ' + rang(6) + ' Nb8 Ng8', prof: 3, bruit: 0, max: 80 },
+  { id: 20, w: 'Na1 Nb1 Nc1 Nd1 Ne1 Nf1 Ng1 Nh1', b: rang(7) + ' ' + rang(6, 'bcdefg') + ' Rd8', prof: 3, bruit: 0, max: 80 },
+  { id: 21, w: 'Qc1 Qd1 Qe1 Qf1', b: rang(8, 'abcdefgh', 'N') + ' ' + rang(7), prof: 3, bruit: 0, max: 80 },
+  { id: 22, w: rang(2) + ' Ra1 Nb1 Bc1 Bf1 Ng1 Rh1', b: rang(7) + ' Ra8 Nb8 Bc8 Bf8 Ng8 Rh8', prof: 3, bruit: 0, max: 90 },
+  { id: 23, w: 'Ra1 Rb1 Rc1 Rf1 Rg1 Rh1', b: rang(7) + ' ' + rang(6, 'cdef') + ' Nb8 Ng8', prof: 3, bruit: 0, max: 90 },
+  { id: 24, w: rang(2) + ' Nb1 Ng1', b: rang(7) + ' Bc8 Bf8', prof: 3, bruit: 0, max: 80 },
+  { id: 25, w: 'Qc1 Qe1 Ra1 Rh1', b: rang(7) + ' ' + rang(6) + ' Ra8 Rh8', prof: 3, bruit: 0, max: 90 },
+  { id: 26, w: 'Nb1 Nc1 Ne1 Nf1 Ng1', b: rang(7) + ' ' + rang(6) + ' Bc8', prof: 3, bruit: 0, max: 70 },
+  { id: 27, w: rang(2) + ' Qd1 Ra1 Rh1', b: rang(7) + ' Nb8 Bc8 Qd8 Bf8 Ng8', prof: 4, bruit: 0, max: 100 },
+  { id: 28, w: 'Qb1 Qc1 Qf1 Qg1', b: rang(8, 'abcdefgh', 'B') + ' ' + rang(7), prof: 3, bruit: 0, max: 80 },
+  { id: 29, w: 'Qb1 Qc1 Qd1 Qe1 Qf1 Qg1', b: rang(7) + ' Ra8 Rb8 Nc8 Nf8 Rg8 Rh8', prof: 3, bruit: 0, max: 110 },
+  { id: 30, w: 'Qa1 Qb1 Qc1 Qd1 Qe1 Qf1 Qg1 Qh1', b: rang(8, 'abcdefg', 'Q') + ' ' + rang(7), prof: 4, bruit: 0, max: 100 },
 ];
+
+// Étoiles : 0 pièce perdue = 3, 1 = 2. Avec une grande armée (6 pièces et plus), on a droit à plus de pertes.
+export function etoiles(depart, perdues) {
+  const s3 = depart >= 6 ? Math.floor(depart / 4) : 0;
+  const s2 = depart >= 6 ? Math.floor(depart / 2) : 1;
+  return perdues <= s3 ? 3 : perdues <= s2 ? 2 : 1;
+}

@@ -222,8 +222,8 @@ cg-board square.pose-ok{background:radial-gradient(rgba(80,190,90,.55) 26%,rgba(
 .ktSq.aide{animation:ktBlink .7s infinite alternate}
 @keyframes ktBlink{from{box-shadow:inset 0 0 0 0 #2F7FA8}to{box-shadow:inset 0 0 0 6px #2F7FA8}}
 .ktActs{grid-template-columns:1fr 1fr 1fr}.ktActs button:disabled{opacity:.35}
-#ktCoach,#btCoach{width:70px;height:81px;flex:none}
-#btBoard{width:100%;aspect-ratio:1/1;position:relative;border-radius:4px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+#ktCoach,#btCoach,#pvCoach{width:70px;height:81px;flex:none}
+#btBoard,#hgBoard,#peBoard,#pvBoard{width:100%;aspect-ratio:1/1;position:relative;border-radius:4px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 .btIntro{font-size:13.5px;margin:4px 2px 8px}
 #btStars{text-align:center;font-weight:700;color:var(--gold);margin:0 0 8px}
 #btLevels button .n{width:30px;height:30px;border-radius:50%;background:#3A3027;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
@@ -317,6 +317,31 @@ select{width:100%;background:var(--cream);color:var(--ink);border:2px solid #CDB
 .cEvalFill{position:absolute;left:0;right:0;bottom:0;background:#F4F0E6;transition:height .5s}
 .cEval.flip .cEvalFill{bottom:auto;top:0}
 .gBoardBox{flex:1}
+/* Saisie des coups et éditeur de position */
+.btn.twoL{flex-direction:column;gap:2px;font-size:15px;padding:12px 8px;text-align:center}.btn.twoL small{font-size:12px}
+.btn:disabled{opacity:.45}
+.hgBox{flex:none}
+#handGame,#posEdit,#posView{gap:8px}
+.hgMoves{display:flex;gap:5px;overflow-x:auto;min-height:34px;align-items:center;position:relative;scrollbar-width:none}.hgMoves::-webkit-scrollbar{display:none}
+.hgNav,.peTools{grid-template-columns:repeat(4,1fr);margin-top:0}
+.peTools .btn{font-size:12.5px;gap:3px;white-space:nowrap;padding:11px 2px}.hgNav .btn{font-size:13.5px}.hgNav #hgPrev,.hgNav #hgNext{font-size:22px;padding:4px}
+.peTools .btn.on{border-color:var(--gold);background:#3A3027}
+.hgCol{display:flex;align-items:center;gap:10px;font-size:14px;color:#CDBFA6}.hgCol>span{flex:none}.hgCol .seg{flex:1}
+#peRoqBox{flex-wrap:wrap;gap:6px 10px}#peRoques .chip{padding:5px 9px;font-size:13px}
+.pal.cg-wrap{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:auto;height:auto}
+.pal button{aspect-ratio:1.25/1;border-radius:10px;background:#B9A583;border:3px solid transparent;display:flex;align-items:center;justify-content:center;padding:0}
+.pal button.on{border-color:var(--gold);background:#E9DDC2}
+.pal.cg-wrap button piece{position:static;width:38px;height:38px;background-size:cover;pointer-events:none;transform:none}
+.peFenL{display:flex;flex-direction:column;gap:5px;font-size:13px;color:#CDBFA6;margin-top:6px}.peFenL input{font-size:12.5px;padding:9px}
+#pvLines{display:flex;flex-direction:column;gap:6px;min-height:168px}
+.pvL{display:flex;gap:6px}
+.pvL .go{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;background:var(--bg2);border:1px solid #3E352B;border-radius:12px;padding:7px 10px;color:var(--cream)}
+.pvL .why{width:46px;flex:none;border-radius:12px;background:var(--card);font-size:18px}
+.pvL .ev{flex:none;min-width:54px;text-align:center;padding:5px 4px;border-radius:8px;font-weight:800;font-size:14px;color:#fff}
+.pvL .b0{background:#15781B}.pvL .b1{background:#003088}.pvL .b2{background:#8A6A00}
+.pvL .tx{min-width:0;flex:1}.pvL b{display:block;font-size:16px}.pvL small{display:block;font-size:12px;color:#CDBFA6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pvPath{font-size:13px;color:var(--gold);text-align:center}.pvPath:empty{display:none}
+.pvHint{font-size:12.5px;text-align:center;margin:0}
 #gBoard{width:100%;aspect-ratio:1/1;position:relative;border-radius:4px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 #gBoard.shakeB{animation:shake .4s linear 2}
 .gCoachCard{min-height:80px}
@@ -324,6 +349,8 @@ select{width:100%;background:var(--cream);color:var(--ink);border:2px solid #CDB
 #gBubble{font-size:14px;padding:8px 11px;min-height:48px}
 #gBubble:before{content:"";position:absolute;left:-9px;top:16px;border:9px solid transparent;border-left:0;border-right-color:var(--card)}
 .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
+.gLibre{grid-column:1/-1;padding:8px;text-align:center}
+.tCard .defi{font-weight:700;margin-top:2px}.tCard .defi.ok{color:#8FC77A}.tCard .defi.dur{color:#F0A35E}
 .cand{padding:13px 6px;border-radius:12px;background:var(--card);color:var(--ink);font-size:18px;font-weight:800;box-shadow:0 4px 0 #BDAE8E;display:flex;align-items:center;justify-content:center;gap:6px}
 .cand.sel{background:var(--gold);box-shadow:0 4px 0 var(--gold-d)}
 .cand:disabled{opacity:.75}
@@ -432,12 +459,15 @@ body.bd-gris cg-board{background-image:url("data:image/svg+xml;base64,PHN2ZyB4bW
     <button class="btn alt" id="btnLichess">Lichess</button>
     <button class="btn alt" id="btnChesscom">Chess.com</button>
   </div>
+  <div class="btnRow">
+    <button class="btn alt twoL" id="btnHand">✍️ Saisir mes coups <small>puis analyser la partie</small></button>
+    <button class="btn alt twoL" id="btnPos">🛠️ Éditer une position <small>et voir les meilleurs coups</small></button>
+  </div>
   <button class="btn play" id="btnPlay">♟️ Jouer <small>contre l'ordinateur, le coach ou un ami</small></button>
   <button class="btn career" id="btnCareer">🏆 Mode carrière <small>de ton club au titre mondial</small></button>
   <button class="btn puzzle" id="btnPuzzles">🧩 Problèmes <small>trouve le coup gagnant</small></button>
   <button class="btn opening" id="btnOpenings">📖 Apprendre une ouverture <small>coup par coup avec le coach</small></button>
   <button class="btn fun" id="btnFun">🎲 Variantes et jeux <small>960, placement libre, cavalier, battles…</small></button>
-  <button class="btn dark" id="btnExemple">⭐ Partie d'exemple <small>(Morphy, 1858)</small></button>
   <div id="historyBox" style="display:none">
     <h3 class="section-t">Mes analyses</h3>
     <div class="list" id="historyList"></div>
@@ -694,6 +724,55 @@ body.bd-gris cg-board{background-image:url("data:image/svg+xml;base64,PHN2ZyB4bW
   <div class="pgTurn" id="btInfo"></div>
   <div class="coachCard gCoachCard"><div class="coach" id="btCoach"></div><div class="coachCol"><div class="bubble" id="btBubble"></div></div></div>
   <div class="pgActs opActs" id="btActs"></div>
+</section>
+
+<section class="screen" id="handGame">
+  <div class="topbar"><button class="iconBtn" data-mback>‹</button><h2 id="hgTitle">Saisir mes coups</h2><button class="iconBtn" id="hgFlip" aria-label="Retourner l'échiquier">⇅</button></div>
+  <div class="gStep" id="hgTurn"></div>
+  <div class="gBoardBox hgBox"><div id="hgBoard"></div></div>
+  <div class="hgMoves" id="hgMoves"></div>
+  <div class="pgActs hgNav">
+    <button class="btn dark" id="hgPrev" aria-label="Coup précédent">‹</button>
+    <button class="btn dark" id="hgNext" aria-label="Coup suivant">›</button>
+    <button class="btn dark" id="hgUndo">↶ Annuler</button>
+    <button class="btn dark" id="hgClear">🗑 Effacer</button>
+  </div>
+  <div class="hgCol"><span id="hgColLbl">Tu jouais avec :</span><div class="seg" id="hgCol"><button data-c="w">♔ Blancs</button><button data-c="b">♚ Noirs</button></div></div>
+  <button class="btn" id="hgGo">🔍 Analyser la partie</button>
+</section>
+
+<section class="screen" id="posEdit">
+  <div class="topbar"><button class="iconBtn" data-mback>‹</button><h2 id="peEdTitle">Éditer une position</h2><button class="iconBtn" id="peFlip" aria-label="Retourner l'échiquier">⇅</button></div>
+  <div class="pal cg-wrap" id="palB"></div>
+  <div class="gBoardBox hgBox"><div id="peBoard"></div></div>
+  <div class="pal cg-wrap" id="palW"></div>
+  <div class="pgTurn" id="peHelp"></div>
+  <div class="pgActs peTools">
+    <button class="btn dark" data-o="main" id="peMain">✋ Déplacer</button>
+    <button class="btn dark" data-o="gomme" id="peGomme">🧽 Gomme</button>
+    <button class="btn dark" id="peInit">↺ Départ</button>
+    <button class="btn dark" id="peVide">🗑 Vider</button>
+  </div>
+  <div class="seg" id="peTrait"><button data-c="w">♔ Trait aux Blancs</button><button data-c="b">♚ Trait aux Noirs</button></div>
+  <div class="hgCol" id="peRoqBox"><span id="peRoqLbl">Roques possibles :</span><div class="chips" id="peRoques"></div></div>
+  <div class="msg" id="peMsg"></div>
+  <button class="btn" id="peGo">🔍 Voir les meilleurs coups</button>
+  <label class="peFenL"><span id="peFenLbl">Code de la position (FEN), à copier ou à coller :</span><input type="text" id="peFen" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+</section>
+
+<section class="screen" id="posView">
+  <div class="topbar"><button class="iconBtn" data-mback>‹</button><h2 id="pvTitle">Meilleurs coups</h2><button class="iconBtn" id="pvFlip" aria-label="Retourner l'échiquier">⇅</button></div>
+  <div class="boardRow"><div id="pvEval" class="cEval"><div id="pvEvalFill" class="cEvalFill"></div></div><div class="gBoardBox"><div id="pvBoard"></div></div></div>
+  <div class="pgTurn" id="pvTurn"></div>
+  <div id="pvLines"></div>
+  <div class="pvPath" id="pvPath"></div>
+  <div class="coachCard gCoachCard"><div class="coach" id="pvCoach"></div><div class="coachCol"><div class="bubble" id="pvBubble"></div></div></div>
+  <div class="pgActs">
+    <button class="btn alt" id="pvUndo">↶ Annuler</button>
+    <button class="btn alt" id="pvStart">⏮ Début</button>
+    <button class="btn dark" id="pvEdit">🛠️ Modifier</button>
+  </div>
+  <p class="muted pvHint" id="pvHint">Touche un coup de la liste, ou joue le tien sur l'échiquier, pour voir la suite.</p>
 </section>
 
 <div class="overlay" id="playPromo"><div class="sheet center"><h3 id="promoT">Promotion</h3><div class="promoRow" id="promoRow"></div></div></div>
