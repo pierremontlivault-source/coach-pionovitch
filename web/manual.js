@@ -8,6 +8,7 @@ import { evalText, frSan, winWhite } from './analysis.js';
 import { pickFresh } from './coach.js';
 import { explain, lineText, playLine } from './explain.js';
 import { isEn, tr } from './i18n.js';
+import { DEPART, erreurPosition } from './departs.js';
 import { annulerPromo, askPromotion } from './promo.js';
 
 const $ = (s) => document.querySelector(s);
@@ -16,7 +17,6 @@ const K_PARTIE = 'analyse-echecs-saisie';
 const K_POS = 'analyse-echecs-position';
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const DEPART = new Chess().fen();
 const coulCg = (c) => (c === 'w' ? 'white' : 'black');
 let ctx;
 
@@ -145,14 +145,19 @@ function analyserH() {
 // Éditeur de position
 // =====================================================================
 const ROLES = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
-const LETTRE = Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [v, k]));
 const ROQUES = { K: ['w', 'e1', 'h1'], Q: ['w', 'e1', 'a1'], k: ['b', 'e8', 'h8'], q: ['b', 'e8', 'a8'] };
 let cgE = null;
 let E = null; // { outil: 'main' | 'gomme' | 'wq'…, trait, roques: Set, ep }
 let orientE = 'white';
 
-export function openEditor() {
+// perso = { fen, ok(fen), retour() } : l'éditeur sert à composer une partie personnalisée (variantes).
+let perso = null;
+export function openEditor(p = null) {
+  const change = !!cgE && (p || perso);
+  perso = p;
   ctx.show('posEdit');
+  $('#peEdTitle').textContent = p ? tr('Placer les pièces', 'Place the pieces') : tr('Éditer une position', 'Set up a position');
+  $('#peGo').textContent = p ? tr('✅ Utiliser cette position', '✅ Use this position') : tr('🔍 Voir les meilleurs coups', '🔍 See the best moves');
   if (!cgE) {
     E = { outil: 'main', trait: 'w', roques: new Set('KQkq'), ep: '-' };
     cgE = Chessground($('#peBoard'), {
@@ -166,7 +171,11 @@ export function openEditor() {
     $('#palB').innerHTML = pal('b');
     $('#palW').innerHTML = pal('w');
     $$('#posEdit [data-o]').forEach((b) => b.addEventListener('click', () => { E.outil = E.outil === b.dataset.o ? 'main' : b.dataset.o; drawE(); }));
-    if (!chargerFen(load(K_POS, DEPART))) chargerFen(DEPART);
+  }
+  if (change || !E.pret) {
+    E.pret = true;
+    E.outil = 'main';
+    if (!chargerFen(p ? p.fen : load(K_POS, DEPART))) chargerFen(DEPART);
   }
   drawE();
 }
@@ -216,32 +225,8 @@ function chargerFen(txt) {
 }
 // Renvoie un message si la position ne peut pas être analysée, sinon ''.
 function erreurE() {
-  const n = { w: {}, b: {} };
-  for (const [k, p] of cgE.state.pieces) {
-    const c = p.color === 'white' ? 'w' : 'b';
-    const t = LETTRE[p.role];
-    n[c][t] = (n[c][t] || 0) + 1;
-    n[c].total = (n[c].total || 0) + 1;
-    if (t === 'p' && (k[1] === '1' || k[1] === '8')) return tr(`Un pion ne peut pas être en ${k}.`, `A pawn cannot be on ${k}.`);
-  }
-  for (const c of ['w', 'b']) {
-    const nom = c === 'w' ? tr('blanc', 'white') : tr('noir', 'black');
-    const noms = c === 'w' ? tr('blanches', 'white') : tr('noires', 'black');
-    if (n[c].k !== 1) return n[c].k ? tr(`Il faut un seul roi ${nom}.`, `There must be only one ${nom} king.`) : tr(`Il manque le roi ${nom}.`, `The ${nom} king is missing.`);
-    if (n[c].p > 8) return tr(`Pas plus de 8 pions ${nom}s.`, `No more than 8 ${nom} pawns.`);
-    if (n[c].total > 16) return tr(`Pas plus de 16 pièces ${noms}.`, `No more than 16 ${noms} pieces.`);
-  }
-  let c;
-  try { c = new Chess(fenE()); } catch { E.ep = '-'; try { c = new Chess(fenE()); } catch { return tr('Cette position n\'est pas valable.', 'This position is not valid.'); } }
-  const autre = E.trait === 'w' ? 'b' : 'w';
-  if (c.isAttacked(c.findPiece({ type: 'k', color: autre })[0], E.trait)) {
-    return autre === 'w' ? tr('Le roi blanc est en échec : c\'est donc aux Blancs de jouer.', 'The white king is in check, so it must be White to move.')
-      : tr('Le roi noir est en échec : c\'est donc aux Noirs de jouer.', 'The black king is in check, so it must be Black to move.');
-  }
-  if (c.isCheckmate()) return tr('C\'est déjà échec et mat !', 'It is already checkmate!');
-  if (c.isStalemate()) return tr('C\'est déjà pat : plus aucun coup possible.', 'It is already stalemate: no move left.');
-  if (c.isInsufficientMaterial()) return tr('Pas assez de pièces pour gagner : c\'est nul.', 'Not enough pieces to win: it is a draw.');
-  return '';
+  if (E.ep !== '-') { try { new Chess(fenE()); } catch { E.ep = '-'; } }
+  return erreurPosition(fenE());
 }
 function drawE() {
   const main = E.outil === 'main';
@@ -258,7 +243,7 @@ function drawE() {
   if (document.activeElement !== $('#peFen')) $('#peFen').value = fenE();
   $('#peHelp').textContent = main ? tr('Déplace les pièces, ou fais-les glisser hors de l\'échiquier pour les enlever.', 'Move the pieces, or drag them off the board to remove them.')
     : E.outil === 'gomme' ? tr('Touche une pièce pour l\'enlever.', 'Tap a piece to remove it.') : tr('Touche les cases où poser cette pièce.', 'Tap the squares where this piece should go.');
-  save(K_POS, fenE());
+  if (!perso) save(K_POS, fenE());
 }
 
 // =====================================================================
@@ -418,6 +403,7 @@ export function manualBack() {
   if (annulerPromo()) return true;
   if ($('#playSheet').classList.contains('on')) { $('#playSheet').classList.remove('on'); return true; }
   if (ctx.current() === 'posView') { arreterV(); openEditor(); return true; }
+  if (ctx.current() === 'posEdit' && perso) { perso.retour(); return true; }
   ctx.show('home');
   return true;
 }
@@ -425,7 +411,7 @@ export function manualBack() {
 export function initManual(c) {
   ctx = c;
   $('#btnHand').addEventListener('click', openHandGame);
-  $('#btnPos').addEventListener('click', openEditor);
+  $('#btnPos').addEventListener('click', () => openEditor());
   $$('[data-mback]').forEach((b) => b.addEventListener('click', manualBack));
 
   $('#hgFlip').addEventListener('click', () => { orientH = orientH === 'white' ? 'black' : 'white'; drawH(); });
@@ -451,7 +437,7 @@ export function initManual(c) {
     drawE();
     if (!ok) ctx.toast(tr('FEN illisible.', 'Unreadable FEN.'));
   });
-  $('#peGo').addEventListener('click', () => { if (!erreurE()) openView(new Chess(fenE()).fen()); });
+  $('#peGo').addEventListener('click', () => { if (erreurE()) return; const fen = new Chess(fenE()).fen(); if (perso) perso.ok(fen); else openView(fen); });
 
   $('#pvFlip').addEventListener('click', () => { orientE = orientE === 'white' ? 'black' : 'white'; drawV(); });
   $('#pvUndo').addEventListener('click', () => { V.coups.pop(); chercherV(); });

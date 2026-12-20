@@ -155,9 +155,12 @@ function syncSetup() {
 
 // ---------- Variantes ----------
 // Données d'une partie de variante : position de départ (960), graine (pièce imposée).
-export function nouvelleDonne(variant) {
+// Personnalisée et handicap : la position vient des choix faits sur l'écran des variantes (variants.js).
+let donneur = null;
+export function nouvelleDonne(variant, color = 'w') {
   if (variant === '960') return { start: depart960().fen };
   if (variant === 'imposee') return { seed: Math.random().toString(36).slice(2, 10) };
+  if ((variant === 'perso' || variant === 'handicap') && donneur) return { start: donneur(variant, color) };
   return {};
 }
 function etatVariante(variant, data = {}) {
@@ -170,6 +173,9 @@ function etatVariante(variant, data = {}) {
       chess: new Chess('4k3/8/8/8/8/8/8/4K3 w - - 0 1'), phase: 'place',
       place: { board: {}, reste: { w: { ...RESERVE }, b: { ...RESERVE } }, turn: 'w', sel: 'k', n: 0 },
     };
+  }
+  if ((variant === 'perso' || variant === 'handicap') && data.start) {
+    try { return { chess: new Chess(data.start), startFen: data.start }; } catch {}
   }
   if (variant === 'imposee') return { chess: new Chess(), seed: data.seed || nouvelleDonne('imposee').seed };
   return { chess: new Chess() };
@@ -770,6 +776,7 @@ export function endGame(score, raison, extra) {
     G.acc = acc;
     // Pas de verdict sur 2 ou 3 coups : il faut une vraie partie pour juger.
     if (G.judged.length >= 6) text += `${tr('Ta précision : ', 'Your accuracy: ')}${Math.round(acc)}${tr(' %', '%')}. ${verdict(acc, tone)}`;
+    else if (tone === 'serieux') text += score === 1 ? tr('Victoire. Essaie le niveau au-dessus.', 'Win. Try the next level.') : score === 0 ? tr('Partie courte. Rejoue pour progresser.', 'Short game. Play again to improve.') : tr('Partie équilibrée.', 'Balanced game.');
     else text += pick(byLang(FIN_COACH, FIN_COACH_EN)[score]);
     if (G.hints || G.takebacks) text += ' ' + tr(`(${G.hints} indice${G.hints > 1 ? 's' : ''}, ${G.takebacks} coup${G.takebacks > 1 ? 's' : ''} repris)`, `(${G.hints} hint${G.hints > 1 ? 's' : ''}, ${G.takebacks} move${G.takebacks > 1 ? 's' : ''} taken back)`);
     if (tone === 'extreme') expr = score === 1 ? 'choque' : 'blase';
@@ -868,9 +875,13 @@ export const playApi = {
   // Lance une partie de variante créée par newGame (ordinateur ou même téléphone).
   begin() {
     if (G.phase === 'place') { if (G.mode === 'ordi' && G.color === 'b') posePcTour(); else drawPlace(); return; }
-    if (G.mode === 'ordi' && G.color === 'b') enginePlay();
+    // Position personnalisée : les Noirs peuvent commencer.
+    const t = G.chess.turn();
+    if (enLocal()) { G.orient = t === 'w' ? 'white' : 'black'; strips(); }
+    if (G.mode === 'ordi' && G.color !== t) enginePlay();
     else myTurn();
   },
+  setDonneur(f) { donneur = f; },
   applyRemoteMove(mv) {
     // Placement libre : « n@e4 » = cavalier posé en e4.
     if (typeof mv === 'string' && mv.includes('@')) { poser(PL().turn, mv[0], mv.slice(2, 4)); return null; }

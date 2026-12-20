@@ -11,7 +11,8 @@ import { initPuzzles, puzzleBack } from './puzzles.js';
 import { initOpenings, openingBack } from './openings.js';
 import { initVariants, openFunHub, variantsBack } from './variants.js';
 import { gamesBack, initGames } from './games.js';
-import { initManual, manualBack } from './manual.js';
+import { initManual, manualBack, openEditor } from './manual.js';
+import { initDevine, devineBack } from './devine.js';
 import { applyStatic, getLang, setLang, tr } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
@@ -23,7 +24,7 @@ const store = {
 };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-const settings = Object.assign({ tone: 'moqueur', prof: 'normal', son: '1', plateau: 'brun' }, store.get('reglages', {}));
+const settings = Object.assign({ tone: 'serieux', prof: 'normal', son: '1', plateau: 'brun' }, store.get('reglages', {}));
 const DEPTH = { rapide: { depth: 10, ms: 700 }, normal: { depth: 13, ms: 1500 }, profond: { depth: 16, ms: 3000 } };
 setSound(settings.son === '1');
 
@@ -43,6 +44,7 @@ function back() {
   if (current.startsWith('open') && openingBack()) return;
   if ((current === 'funHub' || current === 'varSetup') && variantsBack()) return;
   if (['ktGame', 'btList', 'btGame'].includes(current) && gamesBack()) return;
+  if (current === 'elGame' && devineBack()) return;
   if (['handGame', 'posEdit', 'posView'].includes(current) && manualBack()) return;
   if (current === 'home') return post({ type: 'exit' });
   if (current === 'progress') return cancelAnalysis();
@@ -605,7 +607,8 @@ initPlay({
 }, onlineModule);
 initPuzzles({ show, setCoach, say, settings, toast, confetti, sfx, current: () => current });
 initOpenings({ show, setCoach, say, settings, toast, confetti, sfx, current: () => current });
-initVariants({ show, setCoach, say, settings, toast, confetti, sfx, current: () => current }, onlineModule);
+initVariants({ show, setCoach, say, settings, toast, confetti, sfx, current: () => current, openEditor }, onlineModule);
+initDevine({ show, setCoach, say, settings, toast, confetti, sfx, current: () => current, openFunHub, startAnalysis });
 initGames({ show, setCoach, say, settings, toast, confetti, sfx, current: () => current, openFunHub });
 initManual({
   show, setCoach, say, settings, toast, sfx, startAnalysis, current: () => current,

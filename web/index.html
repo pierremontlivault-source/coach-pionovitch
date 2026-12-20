@@ -101,8 +101,13 @@ label.lbl{font-size:14px;color:#CDBFA6;font-weight:600}
 #boardBox{flex:1;position:relative}
 #board{width:100%;aspect-ratio:1/1;position:relative;border-radius:4px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 #board.shakeB{animation:shake .4s linear 2}
-.cg-wrap coords{font-weight:700;font-family:var(--sans)}
-.cg-wrap coords.ranks{left:2px}
+.cg-wrap coords{font-weight:700;font-family:var(--sans);font-size:10px;opacity:1;z-index:3}
+/* Chaque lettre / chiffre reste dans sa case, quelle que soit la taille de l'échiquier. */
+.cg-wrap coords.ranks{left:0;top:0;width:12.5%;height:100%}
+.cg-wrap coords.files{left:0;bottom:0;width:100%;height:11px}
+.cg-wrap coords coord{flex:1 1 0;min-width:0;min-height:0;box-sizing:border-box;line-height:11px}
+.cg-wrap coords.ranks coord{transform:none;text-align:left;padding-left:2px}
+.cg-wrap coords.files coord{text-align:right;padding-right:2px}
 .cg-wrap coords coord{color:rgba(60,40,20,.75)!important}
 cg-board square.last-move{background-color:rgba(233,196,106,.45)}
 cg-board square.check{background:radial-gradient(ellipse at center,rgba(255,0,0,1) 0%,rgba(231,0,0,1) 25%,rgba(169,0,0,0) 89%,rgba(158,0,0,0) 100%)}
@@ -222,8 +227,8 @@ cg-board square.pose-ok{background:radial-gradient(rgba(80,190,90,.55) 26%,rgba(
 .ktSq.aide{animation:ktBlink .7s infinite alternate}
 @keyframes ktBlink{from{box-shadow:inset 0 0 0 0 #2F7FA8}to{box-shadow:inset 0 0 0 6px #2F7FA8}}
 .ktActs{grid-template-columns:1fr 1fr 1fr}.ktActs button:disabled{opacity:.35}
-#ktCoach,#btCoach,#pvCoach{width:70px;height:81px;flex:none}
-#btBoard,#hgBoard,#peBoard,#pvBoard{width:100%;aspect-ratio:1/1;position:relative;border-radius:4px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+#ktCoach,#btCoach,#pvCoach,#elCoach{width:70px;height:81px;flex:none}
+#btBoard,#hgBoard,#peBoard,#pvBoard,#elBoard,#vsBoard{width:100%;aspect-ratio:1/1;position:relative;border-radius:4px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 .btIntro{font-size:13.5px;margin:4px 2px 8px}
 #btStars{text-align:center;font-weight:700;color:var(--gold);margin:0 0 8px}
 #btLevels button .n{width:30px;height:30px;border-radius:50%;background:#3A3027;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
@@ -317,6 +322,22 @@ select{width:100%;background:var(--cream);color:var(--ink);border:2px solid #CDB
 .cEvalFill{position:absolute;left:0;right:0;bottom:0;background:#F4F0E6;transition:height .5s}
 .cEval.flip .cEvalFill{bottom:auto;top:0}
 .gBoardBox{flex:1}
+/* Handicap et variante personnalisée */
+.hcRow{grid-template-columns:repeat(5,1fr)}
+.vsHcTxt{font-size:14px;color:var(--gold);font-weight:700;text-align:center;margin-top:-4px}
+.vsPrev{width:min(100%,300px);margin:0 auto}
+#vsBoard{pointer-events:none}
+.persoT{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 10px;align-items:center;font-size:14px}.persoT>b{text-align:center;color:var(--gold)}
+.pas{display:flex;align-items:center;justify-content:space-between;background:var(--bg2);border:1px solid #3E352B;border-radius:10px;overflow:hidden}
+.pas button{width:38px;height:38px;background:#3A3027;color:var(--cream);font-size:20px;font-weight:800}.pas button:disabled{opacity:.3}.pas b{font-size:16px;white-space:nowrap}
+.btn.sm{font-size:13.5px;padding:11px 6px}
+/* Devine le Elo */
+#elGame{gap:8px}
+#elPlay{font-size:20px}
+.elVal{text-align:center;font-family:var(--serif);font-size:34px;font-weight:800;color:var(--gold);line-height:1}
+.elRow{display:flex;align-items:center;gap:10px}.elRow button{width:44px;height:40px;border-radius:10px;background:var(--bg2);border:1px solid #3E352B;color:var(--cream);font-size:20px;font-weight:800;flex:none}
+.elRow input{flex:1;min-width:0;accent-color:var(--gold);height:40px}
+.elRes{background:var(--bg2);border:1px solid #3E352B;border-radius:14px;padding:10px;text-align:center;font-size:14px;line-height:1.5}.elRes b{color:var(--gold)}.elRes .g{font-family:var(--serif);font-size:30px;font-weight:800;color:var(--gold);line-height:1.1}
 /* Saisie des coups et éditeur de position */
 .btn.twoL{flex-direction:column;gap:2px;font-size:15px;padding:12px 8px;text-align:center}.btn.twoL small{font-size:12px}
 .btn:disabled{opacity:.45}
@@ -467,7 +488,7 @@ body.bd-gris cg-board{background-image:url("data:image/svg+xml;base64,PHN2ZyB4bW
   <button class="btn career" id="btnCareer">🏆 Mode carrière <small>de ton club au titre mondial</small></button>
   <button class="btn puzzle" id="btnPuzzles">🧩 Problèmes <small>trouve le coup gagnant</small></button>
   <button class="btn opening" id="btnOpenings">📖 Apprendre une ouverture <small>coup par coup avec le coach</small></button>
-  <button class="btn fun" id="btnFun">🎲 Variantes et jeux <small>960, placement libre, cavalier, battles…</small></button>
+  <button class="btn fun" id="btnFun">🎲 Variantes et jeux <small>960, handicap, battles, devine le Elo…</small></button>
   <div id="historyBox" style="display:none">
     <h3 class="section-t">Mes analyses</h3>
     <div class="list" id="historyList"></div>
@@ -676,6 +697,7 @@ body.bd-gris cg-board{background-image:url("data:image/svg+xml;base64,PHN2ZyB4bW
   <div class="pickList">
     <button id="fhKnight"><span class="i">♞</span><span><b id="fhKnightT">Le tour du cavalier</b><small id="fhKnightS">Passe sur toutes les cases, de 5×5 à 8×8</small></span></button>
     <button id="fhBattles"><span class="i">⚔️</span><span><b id="fhBattlesT">Les battles</b><small id="fhBattlesS">Sans roi : prends tout, ne laisse passer aucun pion</small></span></button>
+    <button id="fhElo"><span class="i">🕵️</span><span><b id="fhEloT">Devine le Elo</b><small id="fhEloS">Regarde une vraie partie et trouve le niveau des joueurs</small></span></button>
   </div>
 </section>
 
@@ -683,6 +705,7 @@ body.bd-gris cg-board{background-image:url("data:image/svg+xml;base64,PHN2ZyB4bW
   <div class="topbar"><button class="iconBtn" data-vback>‹</button><h2 id="vsTitle"></h2></div>
   <div class="panel">
     <div class="rulesBox" id="vsRules"></div>
+    <div class="panel" id="vsSpec" style="margin-top:0;display:none"><div class="panel" id="vsSpecIn" style="margin-top:0"></div><div class="vsPrev"><div id="vsBoard"></div></div><div class="pgTurn" id="vsTrait"></div></div>
     <label class="lbl" id="vsOppLbl">Contre qui ?</label>
     <div class="seg" id="vsOpp"><button data-o="ordi">🤖 Ordi</button><button data-o="local">📱 À deux</button><button data-o="ami">👥 En ligne</button></div>
     <div class="panel" id="vsOrdi" style="margin-top:0">
@@ -708,6 +731,23 @@ body.bd-gris cg-board{background-image:url("data:image/svg+xml;base64,PHN2ZyB4bW
     <button class="btn alt" id="ktHint">💡 Indice</button>
     <button class="btn dark" id="ktAgain">🔁 Recommencer</button>
   </div>
+</section>
+
+<section class="screen" id="elGame">
+  <div class="topbar"><button class="iconBtn" data-dback>‹</button><h2 id="elTitle">Devine le Elo</h2></div>
+  <div class="gStep" id="elInfo"></div>
+  <div class="gBoardBox hgBox"><div id="elBoard"></div></div>
+  <div class="hgMoves" id="elMoves"></div>
+  <div class="pgActs hgNav">
+    <button class="btn dark" id="elPrev" aria-label="Coup précédent">‹</button>
+    <button class="btn dark" id="elNext" aria-label="Coup suivant">›</button>
+    <button class="btn dark" id="elPlay"></button>
+    <button class="btn dark" id="elFin" aria-label="Fin de la partie">⏭</button>
+  </div>
+  <div id="elZone"></div>
+  <div class="coachCard gCoachCard"><div class="coach" id="elCoach"></div><div class="coachCol"><div class="bubble" id="elBubble"></div></div></div>
+  <div class="pgActs opActs" id="elActs"></div>
+  <p class="muted pvHint" id="elCredit">Vraies parties de la base libre de Lichess (licence CC0), sans les pseudos. Le Elo est le classement Lichess.</p>
 </section>
 
 <section class="screen" id="btList">

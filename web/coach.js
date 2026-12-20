@@ -704,6 +704,9 @@ const EXTRA = {
   },
 };
 for (const [tone, cats] of Object.entries(EXTRA)) for (const [cat, lines] of Object.entries(cats)) P[tone][cat].push(...lines);
+// Réplique demandée pour les coups exceptionnels, dans toutes les humeurs (Sérieux : voir moveLine).
+const ART = ['À ce niveau, c\'est de l\'art.', 'At this level, it is art.'];
+for (const tone of ['moqueur', 'gentil', 'extreme']) { P[tone].exceptionnel.push(ART[0]); P_EN[tone].exceptionnel.push(ART[1]); }
 
 // Tirage sans répétition : on évite les répliques utilisées récemment dans la même liste.
 const recent = new WeakMap();
@@ -725,7 +728,19 @@ export { pickFrom as pickFresh };
 // Répliques dans la langue actuelle.
 const PL = () => (isEn() ? P_EN : P);
 
+// Humeur « Sérieux » (celle du premier lancement) : accueil et analyse sans moquerie.
+const SERIEUX = [{
+  accueil: ['Bonjour. Choisis une activité : jouer, analyser une partie ou t\'entraîner.', 'Bienvenue. Importe une partie à analyser, ou joue contre moi.', 'Bonjour. Que veux-tu travailler aujourd\'hui ?'],
+  debut: ['Appuie sur ▶ pour parcourir la partie coup par coup.', 'Analyse prête. Avance avec ▶.'],
+  reflexion: ['Analyse de la partie en cours…', 'J\'examine chaque position…', 'Je compare tes coups aux meilleurs coups…'],
+}, {
+  accueil: ['Hello. Choose an activity: play, analyse a game or train.', 'Welcome. Import a game to analyse, or play against me.', 'Hello. What would you like to work on today?'],
+  debut: ['Press ▶ to go through the game move by move.', 'Analysis ready. Step forward with ▶.'],
+  reflexion: ['Analysing the game…', 'Examining each position…', 'Comparing your moves with the best moves…'],
+}];
+
 export function specialLine(key, vars = {}, tone) {
+  if (tone === 'serieux' && SERIEUX[0][key]) return pickFrom(SERIEUX[isEn() ? 1 : 0][key]);
   const P = PL();
   const alt = tone === 'extreme' ? P.specialExtreme : tone === 'gentil' ? P.specialGentil : null;
   const src = alt && alt[key] ? alt : P.special;
@@ -737,6 +752,7 @@ export function moveLine(c, own, tone, extraBest) {
   const K = classInfo(c.cls);
   const P = PL();
   if (tone === 'serieux') {
+    if (c.cls === 'exceptionnel') return ART[isEn() ? 1 : 0];
     let s = K.label + '.';
     if (!['meilleur', 'livre', 'mat', 'brillant', 'genial', 'exceptionnel'].includes(c.cls) && c.best) s += tr(' Meilleur coup : ', ' Best move: ') + c.best + '.';
     return s;

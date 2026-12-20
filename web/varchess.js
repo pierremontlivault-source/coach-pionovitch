@@ -9,6 +9,7 @@ import { Chess } from 'chess.js';
 const FILES = 'abcdefgh';
 export const VAR_NOMS = {
   std: ['Échecs', 'Chess'], 960: ['Échecs 960', 'Chess960'], placement: ['Placement libre', 'Free placement'], imposee: ['La pièce imposée', 'The imposed piece'],
+  perso: ['Personnalisée', 'Custom'], handicap: ['Handicap', 'Handicap'],
 };
 const other = (c) => (c === 'w' ? 'b' : 'w');
 

@@ -134,12 +134,13 @@ async function create() {
   try {
     const uid = await connect();
     const hostColor = opt.col === 'h' ? (Math.random() < 0.5 ? 'w' : 'b') : opt.col;
+    const donne = C.play.nouvelleDonne(cfg.variant, hostColor);
     let code = null;
     for (let i = 0; i < 10 && !code; i++) {
       const c = Array.from({ length: 4 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
       const r = await runTransaction(ref(fb.db, 'games/' + c), (cur) => {
         if (cur && cur.created > Date.now() - 12 * 3600e3) return undefined;
-        return { host: uid, hostName: name, hostColor, secs: +opt.cad * 60, status: 'wait', round: 1, created: Date.now(), variant: cfg.variant, ...C.play.nouvelleDonne(cfg.variant) };
+        return { host: uid, hostName: name, hostColor, secs: +opt.cad * 60, status: 'wait', round: 1, created: Date.now(), variant: cfg.variant, ...donne };
       });
       if (r.committed) code = c;
     }
@@ -379,7 +380,7 @@ function onRematch(r) {
       if (!g) return;
       update(gref(), {
         hostColor: other(g.hostColor), moves: null, result: null, draw: null, rematch: null, clock: null,
-        round: (g.round || 1) + 1, status: 'play', ...C.play.nouvelleDonne(g.variant || 'std'),
+        round: (g.round || 1) + 1, status: 'play', ...C.play.nouvelleDonne(g.variant || 'std', other(g.hostColor)),
       }).catch(() => {});
     });
   }

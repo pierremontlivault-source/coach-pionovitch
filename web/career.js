@@ -649,7 +649,7 @@ async function nextMoment() {
   const IV = byLang(INVITES, INVITES_EN);
   const P = IV[ctx.settings.tone] || IV.moqueur;
   // Aux petits niveaux, le coach prévient qu'il y a un mat.
-  if (G.mateNext && G.opp.elo < 1800) coach('fier', pick(isEn() ? MAT_INVITE.en : MAT_INVITE.fr), 'tilt', true);
+  if (G.mateNext && G.opp.elo < 1800) coach('fier', ctx.settings.tone === 'serieux' ? tr('Il y a un mat dans cette position. Cherche-le.', 'There is a mate in this position. Find it.') : pick(isEn() ? MAT_INVITE.en : MAT_INVITE.fr), 'tilt', true);
   else coach('pensif', pick(G.idx === G.total - 1 ? P.dernier : P.normal), 'tilt', true);
   G.mateNext = false;
   // Le moteur étudie la position pendant que le joueur réfléchit.
