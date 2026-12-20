@@ -38,6 +38,8 @@ et `src/game/gameHtml.ts` (tout le jeu en une page).
 - Firebase JS SDK — Apache 2.0
 - Problèmes / puzzles : [base de problèmes de Lichess](https://database.lichess.org/#puzzles) — CC0 (domaine public).
   `web/puzzles.json` en est une sélection, créée par `node scripts/extract-puzzles.mjs lichess_db_puzzle.csv.zst 12`.
+- Parties / games (« Devine le Elo ») : [base de parties de Lichess](https://database.lichess.org/) — CC0 (domaine public), sans les pseudos.
+  `web/parties.json` en est une sélection, créée par `node scripts/extract-parties.mjs parties.pgn.zst`.
 - Polices Bricolage Grotesque, Playfair Display, DM Mono — SIL Open Font License
 
 Tous les personnages, joueurs, journaux et journalistes du mode carrière sont fictifs.
