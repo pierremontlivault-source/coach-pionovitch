@@ -555,6 +555,9 @@ async function judge(fen, m, gen) {
   else if (loss < 45) cls = 'gaffe';
   else cls = 'catastrophe';
   const flags = {};
+  // L'ordinateur venait de faire une faute : ne pas en profiter, sans se mettre en danger, n'est qu'une occasion manquée.
+  if (G.lastWin != null && pre.win - G.lastWin >= 10 && ['erreur', 'gaffe', 'catastrophe'].includes(cls) && win >= G.lastWin - 5) { cls = 'imprecision'; flags.manque = true; }
+  G.lastWin = win;
   if (pre.mate > 0 && pre.mate <= 3 && !(mate > 0) && cls !== 'mat') {
     flags.missedMate = pre.mate;
     if (['livre', 'meilleur', 'excellent', 'bon'].includes(cls)) cls = 'imprecision';
@@ -665,6 +668,7 @@ function takeback() {
   const h = c.history({ verbose: true });
   G.last = h.length ? [h[h.length - 1].from, h[h.length - 1].to] : null;
   G.judged = G.judged.filter((j) => j.n <= h.length);
+  G.lastWin = null;
   G.takebacks++;
   G.shapes = null;
   G.hintStep = 0;

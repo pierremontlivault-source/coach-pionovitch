@@ -191,7 +191,13 @@ export function classify(moves, evals) {
       if (['livre', 'meilleur', 'excellent', 'bon'].includes(cls)) cls = 'imprecision';
     }
     const prev = out[i - 1];
-    if (prev && ['gaffe', 'erreur', 'catastrophe'].includes(prev.cls) && loss >= 8) flags.cadeauRate = true;
+    if (prev && ['gaffe', 'erreur', 'catastrophe'].includes(prev.cls) && loss >= 8) {
+      // L'adversaire venait de faire une faute. Si on ne l'a pas punie mais sans se mettre en danger
+      // (pas plus mal qu'avant son cadeau), c'est une occasion manquée, pas une erreur ni une gaffe.
+      const avantCadeau = w ? evals[i - 1].win : 100 - evals[i - 1].win;
+      if (['erreur', 'gaffe', 'catastrophe'].includes(cls) && after >= avantCadeau - 5) { cls = 'imprecision'; flags.manque = true; }
+      else flags.cadeauRate = true;
+    }
     out.push({ cls, loss, acc: accuracyOf(loss), flags, best: frSan(pos.bestSan), bestUci: pos.best });
   }
   return out;

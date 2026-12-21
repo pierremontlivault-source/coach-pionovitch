@@ -287,6 +287,7 @@ export const P_EN = {
     mat: ['A loss, but you fought well. Every game makes you stronger!', 'It is only one game. The next one will be the one, I am sure!'],
   },
   specialGentil: {
+    manque: ["Your opponent had just left you a nice chance. Not easy to see! Look at the green arrow.","There was a gift to take here. You lost nothing, but you will love the green arrow."],
     cadeauRate: [
       'Your opponent left you an opening. Not easy to see, but next time you will spot it!',
       'There was a lovely chance here. Look at the green arrow, you will learn something great.',
@@ -475,6 +476,7 @@ export const P_EN = {
     mat: ['Mate. You got crushed. That doesn\'t surprise me at all.', 'Checkmate. Your king fled the game. You should have done the same.'],
   },
   specialExtreme: {
+    manque: ["He handed you the win on a plate, and you stared at the ceiling. At least you broke nothing.","A golden chance, and you walk right past it. Collecting regrets?"],
     cadeauRate: [
       'Your opponent offered you the win… and you gave it back. It is almost art.',
       'The gift was right under your nose. You preferred to look elsewhere. Classic.',
@@ -514,6 +516,7 @@ export const P_EN = {
     mat: ['Mate. Your king has fallen. Another game?', 'Checkmate… for them. Chin up!'],
   },
   special: {
+    manque: ["Your opponent offered you a present, and you did not even open it. At least you lost nothing.","Missed chance! He had just made a mistake. Look at the green arrow.","There was a bargain to grab here. You walked past the shop window without going in."],
     cadeauRate: [
       'Your opponent gave you a present, and you gave it back. How polite!',
       'Your opponent blundered… and you saw nothing. I am tearing out the three hairs I have left.',

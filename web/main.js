@@ -538,7 +538,8 @@ function openSummary() {
     return `<tr><td><span class="badge" style="color:${K.text || K.color};animation:none"><span class="s" style="${dotCss(K, 2)}">${K.sym}</span>${K.label}</span></td><td class="c">${sm.counts[k] || 0}</td><td class="c" style="color:#B5A68D">${so.counts[k] || 0}</td></tr>`;
   }).join('');
   const mine = G.cls.map((c, i) => ({ c, i })).filter((x) => G.moves[x.i].color === me);
-  const worst = mine.filter((x) => ['catastrophe', 'gaffe', 'erreur', 'imprecision'].includes(x.c.cls)).sort((a, b) => b.c.loss - a.c.loss)[0];
+  const GRAVITE = ['imprecision', 'erreur', 'gaffe', 'catastrophe'];
+  const worst = mine.filter((x) => ['catastrophe', 'gaffe', 'erreur', 'imprecision'].includes(x.c.cls)).sort((a, b) => GRAVITE.indexOf(b.c.cls) - GRAVITE.indexOf(a.c.cls) || b.c.loss - a.c.loss)[0];
   const rank = { exceptionnel: 4, brillant: 3, mat: 3, genial: 2, meilleur: 1 };
   const best = mine.filter((x) => rank[x.c.cls]).sort((a, b) => rank[b.c.cls] - rank[a.c.cls])[0];
   $('#btnWorst').style.display = worst ? '' : 'none';

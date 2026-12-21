@@ -383,6 +383,7 @@ const P = {
     mat: ["Défaite, mais tu as bien lutté. Chaque partie te rend plus fort !", "Ce n'est qu'une partie. La prochaine sera la bonne, j'en suis sûr !"],
   },
   specialGentil: {
+    manque: ["Ton adversaire venait de te laisser une belle occasion. Pas facile à voir ! Regarde la flèche verte.","Il y avait un cadeau à saisir ici. Tu n'as rien perdu, mais la flèche verte va te plaire."],
     cadeauRate: [
       "Ton adversaire t'avait laissé une ouverture. Pas facile à voir, mais la prochaine fois, tu la repéreras !",
       "Il y avait une belle occasion ici. Regarde la flèche verte, tu vas apprendre un truc super.",
@@ -537,6 +538,7 @@ const P = {
     mat: ["Mat. Tu t'es fait écraser. Ça ne m'étonne absolument pas.", "Échec et mat. Ton roi a fui la partie. Tu aurais dû faire pareil."],
   },
   specialExtreme: {
+    manque: ["Il t'a tendu la victoire sur un plateau, et tu as regardé le plafond. Au moins, tu n'as rien cassé.","Une occasion en or, et tu passes à côté. Tu collectionnes les regrets ?"],
     cadeauRate: [
       "Il t'avait offert la victoire… et tu l'as rendue. C'est presque de l'art.",
       "Le cadeau était sous ton nez. Tu as préféré regarder ailleurs. Classique.",
@@ -576,6 +578,7 @@ const P = {
     mat: ["Mat. Ton roi est tombé. On en rejoue une ?", "Échec et mat… pour lui. Courage !"],
   },
   special: {
+    manque: ["Ton adversaire t'offrait un cadeau, et tu ne l'as même pas ouvert. Au moins, tu n'as rien perdu.","Occasion manquée ! Il venait de se tromper. Regarde la flèche verte.","Il y avait une belle affaire à faire ici. Tu es passé devant la vitrine sans entrer."],
     cadeauRate: [
       "Il t'avait fait un cadeau, et tu le lui as rendu. Quelle politesse !",
       "Ton adversaire avait gaffé… et tu n'as rien vu. Je m'arrache les trois cheveux qui me restent.",
@@ -753,6 +756,7 @@ export function moveLine(c, own, tone, extraBest) {
   const P = PL();
   if (tone === 'serieux') {
     if (c.cls === 'exceptionnel') return ART[isEn() ? 1 : 0];
+    if (c.flags && c.flags.manque) return tr('Occasion manquée : l\'adversaire venait de faire une faute.', 'Missed chance: your opponent had just made a mistake.') + (c.best ? tr(' Meilleur coup : ', ' Best move: ') + c.best + '.' : '');
     let s = K.label + '.';
     if (!['meilleur', 'livre', 'mat', 'brillant', 'genial', 'exceptionnel'].includes(c.cls) && c.best) s += tr(' Meilleur coup : ', ' Best move: ') + c.best + '.';
     return s;
@@ -760,6 +764,7 @@ export function moveLine(c, own, tone, extraBest) {
   if (own) {
     if (c.flags.missedMate) return specialLine('missedMate', { n: c.flags.missedMate }, tone);
     if (c.flags.cadeauRate) return specialLine('cadeauRate', {}, tone);
+    if (c.flags.manque) return specialLine('manque', {}, tone);
     let s = pickFrom((P[tone] || P.moqueur)[c.cls]).replace(/\{best\}/g, c.best || tr('un autre coup', 'another move'));
     if (extraBest && ['imprecision', 'erreur', 'gaffe', 'catastrophe'].includes(c.cls) && c.best) s += tr(' Il fallait jouer ', ' You had to play ') + c.best + '.';
     return s;
