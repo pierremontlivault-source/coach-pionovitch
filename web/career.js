@@ -4,9 +4,10 @@ import { Chess } from 'chess.js';
 import { Chessground } from 'chessground';
 import { classInfo, coachSVG, moveExpr, moveLine, pickFresh } from './coach.js';
 import { afterTournoi, avatarFromName, closeNews, ensureStory, initStory, newsOpen, playInbox, pressOpen, pressePour, rivalApres, rivalAvant, rivalHubLine, rivalJoue, runPress } from './story.js';
-import { VAL, frSan, isObvious, isSacrifice, winWhite } from './analysis.js';
+import { VAL, frSan, isObvious, isSacrifice, materielPerdu, winWhite } from './analysis.js';
 import { explain, playLine } from './explain.js';
-import { MOIS, NIVEAUX, NOMS, OUVERTURES, PAYS, TITRES, TOURNOIS, continentNom, niveauNom, ouvNom, paysNom, resultats, titreAbr, titreNom, tournoiNomBrut, typeNom } from './careerData.js';
+import { MOIS, NIVEAUX, NOMS, OUVERTURES, PAYS, STARS, TITRES, TOURNOIS, YEV, continentNom, niveauNom, ouvNom, paysNom, resultats, titreAbr, titreNom, tournoiNomBrut, typeNom } from './careerData.js';
+import { COACH_STAR, COACH_STAR_EN, DRAW_ADV, DRAW_ADV_EN, DRAW_COACH, DRAW_COACH_EN, TEMPS, TEMPS_EN, YEV_TXT, YEV_TXT_EN } from './careerTexts.js';
 import { byLang, isEn, tr } from './i18n.js';
 import { analyserPosition, avancer, coupSolide, evaluerCoup, tolerance } from './moments.js';
 import { annulerPromo, askPromotion } from './promo.js';
@@ -48,7 +49,44 @@ function load() {
     c.tournoi.tier = def ? def.tier : Math.min(c.tournoi.tier, NIVEAUX.length - 1);
   }
   if (c) c.v = 2;
+  // v3 : les 20 stars du classement mondial, le classement blitz.
+  if (c && !c.v3) {
+    c.mondial = genMondial();
+    c.v3 = true;
+  }
+  if (c) {
+    if (c.blitz == null) c.blitz = c.elo;
+    if (c.blitzMax == null) c.blitzMax = c.blitz;
+    if (!c.vue) c.vue = 'classique';
+    if (!c.paliers) c.paliers = {};
+  }
   return c;
+}
+
+// ---------- Classique ou blitz ----------
+const isBlitz = (t) => !!(t && t.blitz);
+// Elo du joueur dans le classement du tournoi (classique ou blitz).
+const monElo = (t) => (isBlitz(t) ? car.blitz : car.elo);
+const eloDe = (p, blitz) => (blitz ? p.blitz ?? p.elo : p.elo);
+const starOf = (nom) => STARS.find((s) => s.nom === nom) || null;
+const L = (a) => (isEn() ? a[1] : a[0]);
+const guil = (s) => (isEn() ? '“' + esc(s) + '”' : '« ' + esc(s) + ' »');
+const fmtN = (n) => n.toLocaleString(isEn() ? 'en-US' : 'fr-FR');
+const ordG = (n) => (isEn() ? fmtN(n) + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th') : fmtN(n) + 'ᵉ');
+
+// Place au classement mondial pour un Elo donné : la liste des 50 meilleurs, puis une estimation
+// (environ 10 600ᵉ à 1800, 3 500ᵉ à 2000, 600ᵉ à 2300).
+function rangGlobal(elo, blitz = false) {
+  const vals = car.mondial.map((p) => eloDe(p, blitz)).sort((a, b) => b - a);
+  const last = vals[vals.length - 1];
+  if (elo >= last) return 1 + vals.filter((v) => v > elo).length;
+  const pts = [[last, vals.length], [2300, 600], [2000, 3500], [1800, 10600], [1500, 48000], [1200, 210000], [800, 850000], [100, 1600000]].filter((p, i) => i === 0 || p[0] < last);
+  for (let k = 0; k < pts.length - 1; k++) {
+    const [e1, r1] = pts[k];
+    const [e2, r2] = pts[k + 1];
+    if (elo <= e1 && elo >= e2) return Math.round(Math.exp(Math.log(r1) + ((e1 - elo) / (e1 - e2)) * (Math.log(r2) - Math.log(r1))));
+  }
+  return 1600000;
 }
 
 function genJoueur(range, region, pays) {
@@ -58,24 +96,28 @@ function genJoueur(range, region, pays) {
   return { nom: pick(N.p) + ' ' + pick(N.n), pays: p, elo: Math.round(rnd(range[0], range[1])) };
 }
 
+// Classement mondial : les 20 stars, puis 30 joueurs tirés au hasard.
 function genMondial() {
-  const list = [];
-  let e = 2835;
-  const used = new Set();
+  const list = STARS.map((s) => ({ nom: s.nom, pays: s.pays, elo: s.elo, blitz: s.blitz, star: true }));
+  let e = 2678;
+  const used = new Set(list.map((p) => p.nom));
   while (list.length < 50) {
     const j = genJoueur([e, e]);
     if (used.has(j.nom)) continue;
     used.add(j.nom);
+    j.blitz = Math.min(2680, e + rint(-60, 40));
     list.push(j);
     e -= rint(2, 8);
   }
   return list;
 }
 
-function rangMondial() {
-  const l = car.mondial;
-  if (car.elo < l[l.length - 1].elo) return null;
-  return 1 + l.filter((p) => p.elo > car.elo).length;
+// Rang parmi les 50 meilleurs (null si le joueur n'y est pas).
+function rangMondial(blitz = false) {
+  const l = car.mondial.map((p) => eloDe(p, blitz));
+  const moi = blitz ? car.blitz : car.elo;
+  if (moi < Math.min(...l)) return null;
+  return 1 + l.filter((v) => v > moi).length;
 }
 
 // ---------- Avatar ----------
@@ -209,7 +251,7 @@ function createCareer() {
   car = {
     v: 1, prenom, nom, pays: $('#cnPays').value, avatar: draft.avatar,
     elo: 800, eloMax: 800, mois: 0, bilan: { v: 0, n: 0, d: 0 }, trophees: [], qualif: {}, champion: false, n1: false,
-    mondial: genMondial(), tournoi: null,
+    mondial: genMondial(), tournoi: null, v3: true, blitz: 800, blitzMax: 800, vue: 'classique', paliers: {},
   };
   ensureStory(car);
   save();
@@ -218,9 +260,11 @@ function createCareer() {
 
 // ---------- Tableau de bord ----------
 function tournoisDispo() {
-  return TOURNOIS.map((t) => {
+  const blitz = car.vue === 'blitz';
+  return TOURNOIS.filter((t) => !!t.blitz === blitz).map((t) => {
     let lock = '';
     if (t.besoin && !car.qualif[t.besoin]) lock = t.besoin === 'candidats' ? tr('Qualification : top 3 au continental ou au Grand Prix', 'Qualification: top 3 at the continental or the Grand Prix') : tr('Qualification : gagner le tournoi des Candidats', 'Qualification: win the Candidates Tournament');
+    if (t.minBlitz && car.blitz < t.minBlitz) lock = tr(`Accès : ${fmtN(t.minBlitz)} Elo en blitz`, `Entry: ${fmtN(t.minBlitz)} blitz Elo`);
     return { ...t, nom: tNom(t), lock };
   });
 }
@@ -235,18 +279,21 @@ function openHub(fresh) {
   const dispo = tournoisDispo();
   const tier = niveauElo(car.elo);
   const next = NIVEAUX[tier + 1];
+  const eloVue = car.vue === 'blitz' ? car.blitz : car.elo;
   // Tournoi conseillé : celui dont la moyenne est la plus proche du joueur (un peu au-dessus).
-  const conseil = dispo.filter((t) => !t.lock && !t.match).sort((a, b) => Math.abs((a.elo[0] + a.elo[1]) / 2 - car.elo - 60) - Math.abs((b.elo[0] + b.elo[1]) / 2 - car.elo - 60))[0];
+  const conseil = dispo.filter((t) => !t.lock && !t.match).sort((a, b) => Math.abs((a.elo[0] + a.elo[1]) / 2 - eloVue - 60) - Math.abs((b.elo[0] + b.elo[1]) / 2 - eloVue - 60))[0];
+  const placeTxt = (r) => (r === 1 ? tr('👑 N°1 mondial', '👑 World No. 1') : tr(`${ordG(r)} mondial`, `world ${ordG(r)}`));
   $('#hubCard').innerHTML = `
     <div class="hubAv">${avatarSVG(car.avatar)}</div>
     <div class="hubInfo">
       <div class="hubName">${titre ? `<span class="titre">${titreAbr(titre)}</span>` : ''}${esc(car.prenom)} ${esc(car.nom)}</div>
       <div class="hubSub">${drapeau(car.pays)} ${esc(paysNom(paysOf(car.pays)))} · ${dateTxt()}</div>
-      <div class="hubElo"><b>${car.elo}</b> Elo <span>${rang ? `· ${rang === 1 ? tr('👑 N°1 mondial', '👑 World No. 1') : tr(`${ord(rang)} mondial`, `world ${ord(rang)}`)}` : tr('· non classé mondialement', '· not in the world ranking')}</span></div>
-      <div class="hubSub">${car.bilan.v} ${tr('V', 'W')} · ${car.bilan.n} ${tr('N', 'D')} · ${car.bilan.d} ${tr('D', 'L')}${car.champion ? tr(' · 🌟 Champion du monde', ' · 🌟 World Champion') : ''}</div>
+      <div class="hubElo"><b>${car.elo}</b> Elo <span>· ${placeTxt(rangGlobal(car.elo))}</span></div>
+      <div class="hubSub hubBlitz">⚡ ${tr('Blitz :', 'Blitz:')} <b>${car.blitz}</b> · ${placeTxt(rangGlobal(car.blitz, true))}</div>
+      <div class="hubSub">${car.bilan.v} ${tr('V', 'W')} · ${car.bilan.n} ${tr('N', 'D')} · ${car.bilan.d} ${tr('D', 'L')}${car.champion ? tr(' · 🌟 Champion du monde', ' · 🌟 World Champion') : ''}${car.championBlitz ? tr(' · ⚡ Champion du monde de blitz', ' · ⚡ World Blitz Champion') : ''}</div>
     </div>`;
   $('#hubLevel').innerHTML = `${tr('Niveau :', 'Level:')} <b>${niveauNom(tier)}</b>${next ? ` · ${tr('prochain palier :', 'next step:')} ${niveauNom(tier + 1)} (${next.elo} Elo)` : ''}`;
-  let html = '';
+  let html = `<div class="hubTabs"><button class="chip ${car.vue !== 'blitz' ? 'on' : ''}" data-vue="classique">♟ ${tr('Classique', 'Classical')}</button><button class="chip ${car.vue === 'blitz' ? 'on' : ''}" data-vue="blitz">⚡ ${tr('Blitz · 15 s par coup', 'Blitz · 15 s per move')}</button></div>`;
   if (car.tournoi && !car.tournoi.fini) {
     const t = car.tournoi;
     html += `<button class="tCard cur" data-resume="1"><span class="em">${t.emoji}</span><div class="t"><div class="n">${tr('Reprendre :', 'Resume:')} ${esc(nomT(t))}</div><div class="d">${tr(`Ronde ${t.ronde + 1} sur ${t.rondes}`, `Round ${t.ronde + 1} of ${t.rondes}`)} · ${fmtPts(me(t).pts)} pt</div></div><span class="go">▶</span></button>`;
@@ -254,9 +301,10 @@ function openHub(fresh) {
   html += dispo.map((t) => `<button class="tCard ${t.lock ? 'lock' : ''}" data-t="${t.id}" ${t.lock || (car.tournoi && !car.tournoi.fini) ? 'disabled' : ''}>
       <span class="em">${t.lock ? '🔒' : t.emoji}</span>
       <div class="t"><div class="n">${esc(t.nom)}</div>
-      <div class="d">${t.lock ? esc(t.lock) : `${t.match ? tr('Match en ' + t.rondes + ' parties', t.rondes + '-game match') : t.rondes + tr(' rondes', ' rounds')} · ${tr('adversaires', 'opponents')} ${t.match ? car.mondial[0].elo : t.elo[0] + '–' + t.elo[1]} · ${NIVEAUX[t.tier].moments} ${tr('coups à jouer', 'moves to play')}`}</div>${t.lock ? '' : defi(t, t.id === conseil.id)}</div>
+      <div class="d">${t.lock ? esc(t.lock) : `${t.match ? tr('Match en ' + t.rondes + ' parties', t.rondes + '-game match') : t.rondes + tr(' rondes', ' rounds')} · ${tr('adversaires', 'opponents')} ${t.match ? car.mondial[0].elo : t.elo[0] + '–' + t.elo[1]} · ${NIVEAUX[t.tier].moments} ${tr('coups à jouer', 'moves to play')}${t.blitz ? tr(' · ⏱ 15 s', ' · ⏱ 15 s') : ''}`}</div>${t.lock ? '' : defi(t, conseil && t.id === conseil.id)}</div>
       <span class="typ ${t.type === 'Majeur' || t.type === 'Mondial' || t.type === 'Continental' ? 'maj' : ''}">${typeNom(t.type)}</span></button>`).join('');
   $('#hubList').innerHTML = html;
+  $$('#hubList [data-vue]').forEach((b) => b.addEventListener('click', () => { car.vue = b.dataset.vue; save(); openHub(); }));
   $$('#hubList [data-t]').forEach((b) => b.addEventListener('click', () => startTournoi(b.dataset.t)));
   const r = $('#hubList [data-resume]');
   if (r) r.addEventListener('click', openTour);
@@ -273,7 +321,7 @@ function openHub(fresh) {
 // Petite étiquette : tournoi conseillé, ou tournoi ambitieux (plus risqué, mais qui rapporte plus).
 function defi(t, conseille) {
   if (conseille) return `<div class="d defi ok">👍 ${tr('Conseillé pour toi', 'Recommended for you')}</div>`;
-  const ecart = (t.match ? car.mondial[0].elo : (t.elo[0] + t.elo[1]) / 2) - car.elo;
+  const ecart = (t.match ? car.mondial[0].elo : (t.elo[0] + t.elo[1]) / 2) - (t.blitz ? car.blitz : car.elo);
   if (ecart > 700) return `<div class="d defi dur">🔥 ${tr('Très difficile · énorme gain d\'Elo', 'Very hard · huge Elo gain')}</div>`;
   if (ecart > 250) return `<div class="d defi dur">🚀 ${tr('Ambitieux · gros gain d\'Elo', 'Ambitious · big Elo gain')}</div>`;
   return '';
@@ -294,33 +342,46 @@ const me = (t) => t.joueurs.find((j) => j.moi);
 // ---------- Tournois ----------
 function startTournoi(id) {
   const def = TOURNOIS.find((t) => t.id === id);
-  const t = { id, nom: tNom(def), emoji: def.emoji, tier: def.tier, K: def.K, rondes: def.rondes, match: !!def.match, ronde: 0, resultats: [], fini: false };
-  const moi = { nom: `${car.prenom} ${car.nom}`.trim(), pays: car.pays, elo: car.elo, pts: 0, moi: true };
+  const blitz = !!def.blitz;
+  const t = { id, nom: tNom(def), emoji: def.emoji, tier: def.tier, K: def.K, rondes: def.rondes, match: !!def.match, blitz, ronde: 0, resultats: [], fini: false };
+  const moiElo = blitz ? car.blitz : car.elo;
+  t.rangAvant = rangGlobal(moiElo, blitz);
+  const moi = { nom: `${car.prenom} ${car.nom}`.trim(), pays: car.pays, elo: moiElo, pts: 0, moi: true };
   if (def.match) {
     t.joueurs = [moi, { ...car.mondial[0], pts: 0 }];
     t.ordre = Array(def.rondes).fill(1);
   } else {
-    const local = def.tier === 0 || id === 'open-mineur' || id === 'champ-national';
+    const local = def.tier === 0 || ['open-mineur', 'champ-national', 'blitz-open', 'blitz-national'].includes(id);
     const reg = id === 'continental' ? paysOf(car.pays)[3] : null;
-    const pool = def.tier >= 3 ? shuffle(car.mondial.filter((p) => p.elo >= def.elo[0] - 30 && p.elo <= def.elo[1] + 30)) : [];
+    // Aux plus hauts niveaux, on affronte les joueurs du classement mondial (classique ou blitz).
+    const pool = def.tier >= 3 ? shuffle(car.mondial.filter((p) => eloDe(p, blitz) >= def.elo[0] - 30 && eloDe(p, blitz) <= def.elo[1] + 30)) : [];
     const joueurs = [moi];
     const noms = new Set([moi.nom]);
     while (joueurs.length < def.rondes + 1) {
       let j = pool.length ? { ...pool.pop() } : genJoueur(def.elo, reg, local ? car.pays : null);
       if (reg && paysOf(j.pays)[3] !== reg) j = genJoueur(def.elo, reg);
-      if (noms.has(j.nom)) continue;
+      if (noms.has(j.nom) || starOf(j.nom) && !j.star) continue;
       noms.add(j.nom);
-      joueurs.push({ ...j, pts: 0 });
+      joueurs.push({ ...j, elo: eloDe(j, blitz), pts: 0 });
     }
     t.joueurs = joueurs;
     t.ordre = shuffle(joueurs.map((_, i) => i).slice(1));
     // Le rival est inscrit : c'est l'adversaire de la dernière ronde.
-    if (rivalJoue(car, def)) {
+    if (!blitz && rivalJoue(car, def)) {
       const r = car.rival;
       const k = joueurs.length - 1;
       joueurs[k] = { nom: r.nom, pays: r.pays, elo: r.elo, pts: 0, rival: true };
       t.ordre = t.ordre.filter((i) => i !== k).concat(k);
       t.rivalFinale = true;
+    }
+    // Le fils du coach : à partir de 2200 Elo, il peut être inscrit (toujours la première fois).
+    if (moiElo >= 2200 && def.elo[1] >= 2150) {
+      if (!car.yev) car.yev = { elo: 2250 + rint(0, 40), vu: 0, duels: [] };
+      if (!car.yev.vu || Math.random() < 0.4) {
+        const libres = joueurs.map((_, i) => i).filter((i) => i > 0 && !joueurs[i].rival);
+        const k = libres[rint(0, libres.length - 1)];
+        joueurs[k] = { nom: YEV.nom, pays: YEV.pays, elo: car.yev.elo + (blitz ? 20 : 0), pts: 0, yev: true };
+      }
     }
   }
   if (pressePour(def)) t.press = 'pending';
@@ -339,14 +400,20 @@ function openTour() {
   $('#tourTitle').textContent = nomT(t);
   const m = me(t);
   const opp = t.fini ? null : t.joueurs[t.ordre[t.ronde]];
-  let head = `<div class="tourHead"><span class="em">${t.emoji}</span><div><div class="n">${esc(nomT(t))}</div><div class="d">${t.match ? tr('Partie', 'Game') : tr('Ronde', 'Round')} ${Math.min(t.ronde + 1, t.rondes)} ${tr('sur', 'of')} ${t.rondes} · ${NIVEAUX[t.tier].moments} ${tr('coups à jouer par partie', 'moves to play per game')}</div></div></div>`;
+  let head = `<div class="tourHead"><span class="em">${t.emoji}</span><div><div class="n">${esc(nomT(t))}</div><div class="d">${t.match ? tr('Partie', 'Game') : tr('Ronde', 'Round')} ${Math.min(t.ronde + 1, t.rondes)} ${tr('sur', 'of')} ${t.rondes} · ${NIVEAUX[t.tier].moments} ${tr('coups à jouer par partie', 'moves to play per game')}${t.blitz ? tr(' · ⏱ 15 secondes par coup', ' · ⏱ 15 seconds per move') : ''}</div></div></div>`;
   if (t.fini) {
     head += `<div class="tourEnd">${t.finTxt}</div>`;
   } else {
-    head += `<div class="oppCard">${opp.rival ? `<span class="rivalTag">⚔️ ${tr('TON RIVAL', 'YOUR RIVAL')}</span><div class="oppAv">${avatarSVG(car.rival.avatar)}</div>` : ''}<div class="d">${opp.rival && t.ronde === t.rondes - 1 ? tr('Dernière ronde : le duel tant attendu', 'Final round: the long-awaited duel') : tr('Prochain adversaire', 'Next opponent')}</div><div class="n">${drapeau(opp.pays)} ${esc(opp.nom)}</div><div class="e">${opp.elo} Elo · ${eloHint(opp.elo)}</div>
-      <button class="btn" id="btnPlayRound">♟ ${t.match ? tr('Jouer la partie', 'Play game') : tr('Jouer la ronde', 'Play round')} ${t.ronde + 1}</button></div>`;
+    const st = starOf(opp.nom);
+    const tag = opp.rival ? `<span class="rivalTag">⚔️ ${tr('TON RIVAL', 'YOUR RIVAL')}</span><div class="oppAv">${avatarSVG(car.rival.avatar)}</div>`
+      : opp.yev ? `<span class="rivalTag yevTag">👨‍👦 ${tr('LE FILS DU COACH', 'THE COACH\'S SON')}</span><div class="oppAv">${avatarSVG(avatarFromName(YEV.nom))}</div>`
+        : st ? `<span class="rivalTag starTag">⭐ ${tr('TOP 20 MONDIAL', 'WORLD TOP 20')}</span><div class="oppAv">${avatarSVG(avatarFromName(st.nom))}</div>` : '';
+    const sur = opp.yev ? `<div class="oppSur">${guil(L(YEV.surnom))}</div><div class="oppTxt">${esc(L(YEV.phrase))}</div>`
+      : st ? `<div class="oppSur">${guil(L(st.surnom))}</div><div class="oppTxt">${esc(L(st.phrase))}</div>` : '';
+    head += `<div class="oppCard">${tag}<div class="d">${opp.rival && t.ronde === t.rondes - 1 ? tr('Dernière ronde : le duel tant attendu', 'Final round: the long-awaited duel') : tr('Prochain adversaire', 'Next opponent')}</div><div class="n">${drapeau(opp.pays)} ${esc(opp.nom)}</div>${sur}<div class="e">${opp.elo} Elo · ${eloHint(opp.elo)}</div>
+      <button class="btn" id="btnPlayRound">${t.blitz ? '⚡' : '♟'} ${t.match ? tr('Jouer la partie', 'Play game') : tr('Jouer la ronde', 'Play round')} ${t.ronde + 1}</button></div>`;
   }
-  const rows = standings(t).map((j, i) => `<tr class="${j.moi ? 'me' : ''}"><td>${i + 1}</td><td>${drapeau(j.pays)} ${esc(j.nom)}${j.rival ? ' ⚔️' : ''}</td><td>${j.elo}</td><td class="c">${fmtPts(j.pts)}</td></tr>`).join('');
+  const rows = standings(t).map((j, i) => `<tr class="${j.moi ? 'me' : ''}"><td>${i + 1}</td><td>${drapeau(j.pays)} ${esc(j.nom)}${j.rival ? ' ⚔️' : j.yev ? ' 👨‍👦' : starOf(j.nom) ? ' ⭐' : ''}</td><td>${j.elo}</td><td class="c">${fmtPts(j.pts)}</td></tr>`).join('');
   const res = t.resultats.map((r, i) => `<div class="resRow ${r.moments && r.moments.length ? 'rvOk' : ''}" data-rv="${i}"><span>R${i + 1}</span><span class="nm">${drapeau(r.pays)} ${esc(r.adv)}</span><span class="sc ${r.score === 1 ? 'w' : r.score === 0 ? 'l' : ''}">${r.score === 1 ? '1' : r.score === 0 ? '0' : '½'}</span><span class="dl">${r.delta >= 0 ? '+' : ''}${r.delta}</span>${r.moments && r.moments.length ? '<span class="rvIc">🔍</span>' : ''}</div>`).join('');
   $('#tourBody').innerHTML = head +
     `<h3 class="section-t">${tr('Classement', 'Standings')}</h3><table class="sum tourTable"><tr><th>#</th><th style="text-align:left">${tr('Joueur', 'Player')}</th><th>Elo</th><th>Pts</th></tr>${rows}</table>` +
@@ -364,7 +431,7 @@ function openTour() {
   } else playInbox(car);
 }
 function eloHint(e) {
-  const d = e - car.elo;
+  const d = e - monElo(car.tournoi);
   if (d > 150) return tr('favori', 'favourite');
   if (d > 50) return tr('un peu plus fort que toi', 'a bit stronger than you');
   if (d < -150) return tr('tu es favori', 'you are the favourite');
@@ -389,13 +456,20 @@ function endRound(score) {
   const oppIdx = t.ordre[t.ronde];
   const opp = t.joueurs[oppIdx];
   const m = me(t);
-  const exp = 1 / (1 + 10 ** ((opp.elo - car.elo) / 400));
+  const avant = monElo(t);
+  const exp = 1 / (1 + 10 ** ((opp.elo - avant) / 400));
   // Bon résultat contre plus fort que soi : progression accélérée (jusqu'à 4 fois plus d'Elo).
-  const bonus = score > exp ? Math.min(4, Math.max(1, 1 + (opp.elo - car.elo) / 250)) : 1;
+  const bonus = score > exp ? Math.min(4, Math.max(1, 1 + (opp.elo - avant) / 250)) : 1;
   const delta = Math.round(t.K * bonus * (score - exp));
-  car.elo = Math.max(100, car.elo + delta);
-  car.eloMax = Math.max(car.eloMax, car.elo);
-  m.elo = car.elo;
+  if (isBlitz(t)) {
+    car.blitz = Math.max(100, car.blitz + delta);
+    car.blitzMax = Math.max(car.blitzMax, car.blitz);
+  } else {
+    car.elo = Math.max(100, car.elo + delta);
+    car.eloMax = Math.max(car.eloMax, car.elo);
+  }
+  m.elo = monElo(t);
+  if (opp.yev && car.yev) car.yev.duels.push(score);
   m.pts += score;
   opp.pts += 1 - score;
   car.bilan[score === 1 ? 'v' : score === 0 ? 'd' : 'n']++;
@@ -410,8 +484,9 @@ function endRound(score) {
 function finishTournoi(t) {
   t.fini = true;
   car.mois += 2;
-  for (const p of car.mondial) p.elo += rint(-6, 6);
+  for (const p of car.mondial) { p.elo += rint(-6, 6); p.blitz = (p.blitz ?? p.elo) + rint(-8, 8); }
   car.mondial.sort((a, b) => b.elo - a.elo);
+  if (car.yev) car.yev.elo = Math.min(2790, car.yev.elo + rint(0, 10));
   const m = me(t);
   const total = t.resultats.reduce((s, r) => s + r.delta, 0);
   let txt;
@@ -435,17 +510,32 @@ function finishTournoi(t) {
     const def = TOURNOIS.find((d) => d.id === t.id) || {};
     if (rang <= 3) car.trophees.push({ id: t.id, nom: nomT(t), emoji: rang === 1 ? '🏆' : rang === 2 ? '🥈' : '🥉', rang, date: dateTxt(), mois: car.mois });
     txt = rang === 1 ? tr('🏆 <b>Tu remportes le tournoi !</b>', '🏆 <b>You win the tournament!</b>') : rang <= 3 ? `${rang === 2 ? '🥈' : '🥉'} ${tr(`<b>${ord(rang)} place</b>, sur le podium !`, `<b>${ord(rang)} place</b>, on the podium!`)}` : tr(`${ord(rang)} place sur ${t.joueurs.length}.`, `${ord(rang)} place out of ${t.joueurs.length}.`);
+    if (t.id === 'blitz-mondial' && rang === 1) { car.championBlitz = true; txt += tr('<br>⚡🌟 <b>CHAMPION DU MONDE DE BLITZ !</b>', '<br>⚡🌟 <b>WORLD BLITZ CHAMPION!</b>'); }
     if (def.qualif === 'candidats' && rang <= 3 && !car.qualif.candidats) { car.qualif.candidats = true; info.qualifCand = true; txt += tr('<br>🎟️ <b>Qualifié pour le tournoi des Candidats !</b>', '<br>🎟️ <b>Qualified for the Candidates Tournament!</b>'); }
     if (def.qualif === 'mondial') {
       car.qualif.candidats = false;
       if (rang === 1) { car.qualif.mondial = true; info.qualifMondial = true; txt += tr('<br>🎟️ <b>Tu affronteras le champion du monde !</b>', '<br>🎟️ <b>You will face the world champion!</b>'); } else txt += tr('<br>Seul le vainqueur des Candidats défie le champion du monde.', '<br>Only the winner of the Candidates challenges the world champion.');
     }
   }
-  txt += `<br>${tr('Bilan Elo :', 'Elo change:')} <b>${total >= 0 ? '+' : ''}${total}</b> → ${car.elo} Elo`;
+  const blitz = isBlitz(t);
+  txt += `<br>${blitz ? tr('Bilan Elo blitz :', 'Blitz Elo change:') : tr('Bilan Elo :', 'Elo change:')} <b>${total >= 0 ? '+' : ''}${total}</b> → ${monElo(t)} Elo`;
+  // Place mondiale : avant → après, et les grands paliers (top 10 000, 1 000, 100, 10).
+  const rangApres = rangGlobal(monElo(t), blitz);
+  if (t.rangAvant && rangApres !== t.rangAvant) txt += `<br>🌍 ${blitz ? tr('Classement blitz', 'Blitz ranking') : tr('Classement mondial', 'World ranking')} : ${ordG(t.rangAvant)} → <b>${ordG(rangApres)}</b>`;
+  for (const p of [10, 100, 1000, 10000]) {
+    const k = (blitz ? 'b' : 'c') + p;
+    if (rangApres <= p && !car.paliers[k]) {
+      for (const q of [10, 100, 1000, 10000]) if (q >= p) car.paliers[(blitz ? 'b' : 'c') + q] = true;
+      txt += `<br>🎉 ${blitz ? tr(`<b>Tu entres dans le top ${fmtN(p)} mondial du blitz !</b>`, `<b>You enter the world blitz top ${fmtN(p)}!</b>`) : tr(`<b>Tu entres dans le top ${fmtN(p)} mondial !</b>`, `<b>You enter the world top ${fmtN(p)}!</b>`)}`;
+      break;
+    }
+  }
   const titre = titreOf(car.eloMax);
-  if (titre && t.titreAvant !== titre[1] && !car['titre_' + titre[1]]) { car['titre_' + titre[1]] = true; info.newTitre = titreNom(titre); txt += `<br>🎖️ ${tr('Nouveau titre :', 'New title:')} <b>${titreNom(titre)}</b>${tr(' !', '!')}`; }
+  if (!blitz && titre && t.titreAvant !== titre[1] && !car['titre_' + titre[1]]) { car['titre_' + titre[1]] = true; info.newTitre = titreNom(titre); txt += `<br>🎖️ ${tr('Nouveau titre :', 'New title:')} <b>${titreNom(titre)}</b>${tr(' !', '!')}`; }
   const rangM = rangMondial();
-  if (rangM === 1 && !car.n1) { car.n1 = true; info.n1 = true; txt += tr('<br>👑 <b>TU ES NUMÉRO 1 MONDIAL !</b>', '<br>👑 <b>YOU ARE WORLD NUMBER 1!</b>'); t.n1 = true; }
+  if (!blitz && rangM === 1 && !car.n1) { car.n1 = true; info.n1 = true; txt += tr('<br>👑 <b>TU ES NUMÉRO 1 MONDIAL !</b>', '<br>👑 <b>YOU ARE WORLD NUMBER 1!</b>'); t.n1 = true; }
+  if (blitz && rangMondial(true) === 1 && !car.n1Blitz) { car.n1Blitz = true; txt += tr('<br>⚡👑 <b>TU ES NUMÉRO 1 MONDIAL DU BLITZ !</b>', '<br>⚡👑 <b>YOU ARE WORLD BLITZ NUMBER 1!</b>'); t.n1 = true; }
+  if (car.n1 && car.n1Blitz && !car.grandChelem) { car.grandChelem = true; txt += tr('<br>🏅 <b>GRAND CHELEM : numéro 1 en classique ET en blitz !</b>', '<br>🏅 <b>GRAND SLAM: number 1 in classical AND blitz!</b>'); }
   t.finTxt = txt;
   info.rivalJoue = !!t.rivalFinale;
   afterTournoi(car, t, info);
@@ -459,30 +549,54 @@ async function startGame() {
   const [ouv, seq] = pick(OUVERTURES);
   const chess = new Chess();
   for (const m of seq.split(' ')) chess.move(m);
-  G = { chess, color: (t.ronde + (t.match ? 0 : rint(0, 1))) % 2 ? 'b' : 'w', opp, tier: t.tier, total: niv.moments, idx: 0, log: [], ouv, busy: true };
+  G = { chess, color: (t.ronde + (t.match ? 0 : rint(0, 1))) % 2 ? 'b' : 'w', opp, tier: t.tier, total: niv.moments, idx: 0, log: [], ouv, busy: true, blitz: isBlitz(t) };
   ctx.show('careerGame');
   setupBoard();
-  $('#gTitle').textContent = `${t.match ? tr('Partie', 'Game') : tr('Ronde', 'Round')} ${t.ronde + 1} · ${ouvNom(ouv)}`;
+  $('#gTitle').textContent = `${G.blitz ? '⚡ ' : ''}${t.match ? tr('Partie', 'Game') : tr('Ronde', 'Round')} ${t.ronde + 1} · ${ouvNom(ouv)}`;
   $('#gOpp').innerHTML = stripHTML(opp.nom, opp.pays, opp.elo, G.color === 'w' ? 'b' : 'w');
-  $('#gMe').innerHTML = stripHTML(`${car.prenom} ${car.nom}`.trim(), car.pays, car.elo, G.color);
+  $('#gMe').innerHTML = stripHTML(`${car.prenom} ${car.nom}`.trim(), car.pays, monElo(t), G.color);
   $('#gChoices').innerHTML = '';
   $('#gActions').innerHTML = '';
+  $('#gStep').textContent = tr('La partie commence…', 'The game begins…');
   $('#gOppSay').classList.remove('on');
+  const tone = ctx.settings.tone;
+  const st = starOf(opp.nom);
+  const blitzTxt = G.blitz ? ' ' + tr('Blitz : 15 secondes pour chaque coup !', 'Blitz: 15 seconds for each move!') : '';
+  G.t0 = Date.now();
   if (opp.rival) {
     G.rival = true;
-    G.t0 = Date.now();
+    G.intro = true;
     $('#gTitle').textContent = `⚔️ ${tr('Duel contre ton rival', 'Duel with your rival')} · ${ouvNom(ouv)}`;
     const ra = rivalAvant();
     oppSay(ra.adv);
-    coach('fier', ra.coach + ' ' + couleurTxt(), 'nod');
-  } else coach('pensif', `${ouvNom(ouv)}. ${couleurTxt()} ${tr('La partie commence, tu joueras les coups importants.', 'The game begins, you will play the important moves.')}`);
+    coach('fier', ra.coach + ' ' + couleurTxt() + blitzTxt, 'nod');
+  } else if (opp.yev) {
+    // Le fils du coach : première rencontre, puis les suivantes.
+    G.yev = true;
+    G.intro = true;
+    const Y = byLang(YEV_TXT, YEV_TXT_EN);
+    const premiere = !car.yev.vu;
+    car.yev.vu++;
+    save();
+    $('#gTitle').textContent = `👨‍👦 ${tr('Contre Yevgueni', 'Against Yevgueni')} · ${ouvNom(ouv)}`;
+    oppSay(premiere ? Y.dit1 : pick(Y.dit));
+    const c = premiere ? Y.coach1 : Y.coach;
+    coach(tone === 'extreme' ? 'fier' : tone === 'gentil' ? 'content' : 'pensif', pick(c[tone] || c.moqueur) + ' ' + couleurTxt() + blitzTxt, 'nod');
+  } else if (st) {
+    // Une star du top 20 : sa phrase, et le coach qui la présente.
+    G.intro = true;
+    oppSay(L(st.dit));
+    const C = byLang(COACH_STAR, COACH_STAR_EN);
+    const v = { nom: st.nom, surnom: L(st.surnom), style: L(st.style) };
+    coach('pensif', pick(C[tone] || C.moqueur).replace(/\{(\w+)\}/g, (_, k) => v[k]) + ' ' + couleurTxt() + blitzTxt, 'nod');
+  } else coach('pensif', `${ouvNom(ouv)}. ${couleurTxt()} ${tr('La partie commence, tu joueras les coups importants.', 'The game begins, you will play the important moves.')}${blitzTxt}`);
   updateBoard();
   try {
     const eng = ctx.getEngine();
     await eng.ready;
-    // Laisser le temps de lire la provocation du rival.
+    // Laisser le temps de lire la provocation du rival (ou la présentation de l'adversaire).
     const g = G;
-    if (G.rival) await sleep(Math.max(0, 4500 - (Date.now() - G.t0)));
+    if (G.intro) await sleep(Math.max(0, 4500 - (Date.now() - G.t0)));
     if (partie(g)) return;
     planMoments();
     await playGap();
@@ -563,7 +677,7 @@ async function playGap() {
   const ply = Math.max((G.plan || [])[G.idx] || plyNo() + rint(6, 10), plyNo() + 3);
   $('#gStep').textContent = tr('La partie continue…', 'The game goes on…');
   $('#gChoices').innerHTML = '';
-  if (G.idx > 0 || !G.rival) coach('pensif', pick(isEn() ? SUITE.en : SUITE.fr), 'tilt', true);
+  if (G.idx > 0 || !G.intro) coach('pensif', pick(isEn() ? SUITE.en : SUITE.fr), 'tilt', true);
   const o = await avancer({
     chess: G.chess, color: G.color, elo: G.opp.elo, ply, search, stop: () => partie(g), abandon: G.idx >= Math.ceil(G.total / 2),
     jouer: async (u) => { if (partie(g)) return; playUci(u); updateBoard(); await sleep(170); },
@@ -642,7 +756,7 @@ const MAT_INVITE = {
 
 async function nextMoment() {
   if (over() || G.decide) return finishGame();
-  $('#gStep').textContent = `${tr('À toi de jouer', 'Your move')} · ${tr('coup', 'move')} ${G.idx + 1} / ${G.total}`;
+  $('#gStep').innerHTML = stepTxt();
   $('#gChoices').innerHTML = `<div class="muted gLibre">${G.color === 'w' ? tr('Tu as les Blancs : joue le coup que tu veux.', 'You are White: play any move you like.') : tr('Tu as les Noirs : joue le coup que tu veux.', 'You are Black: play any move you like.')}</div>`;
   $('#gActions').innerHTML = '';
   $('#gOppSay').classList.remove('on');
@@ -659,6 +773,85 @@ async function nextMoment() {
   G.busy = false;
   updateBoard();
   libre();
+  boutonNulle();
+  if (G.blitz) startClock(15);
+}
+
+// ---------- Pendule du blitz : 15 secondes par coup ----------
+function stepTxt() {
+  const base = `${tr('À toi de jouer', 'Your move')} · ${tr('coup', 'move')} ${G.idx + 1} / ${G.total}`;
+  if (!G.clock) return base;
+  const r = Math.max(0, Math.ceil(G.clock.reste / 1000));
+  return `<span class="clk ${r <= 5 ? 'urg' : ''}">⏱ ${r} s</span> · ${base}`;
+}
+function startClock(sec) {
+  stopClock();
+  G.clock = { reste: sec * 1000, t: Date.now(), on: true };
+  const g = G;
+  $('#gStep').innerHTML = stepTxt();
+  G.clock.id = setInterval(() => {
+    if (partie(g) || !g.clock) return clearInterval(g.clock && g.clock.id);
+    if (!g.clock.on) return;
+    const now = Date.now();
+    g.clock.reste -= now - g.clock.t;
+    g.clock.t = now;
+    $('#gStep').innerHTML = stepTxt();
+    if (g.clock.reste <= 0) { stopClock(); tempsEcoule(g); }
+  }, 200);
+}
+function pauseClock(on) { if (G && G.clock) { G.clock.on = on; G.clock.t = Date.now(); } }
+function stopClock() { if (G && G.clock) { clearInterval(G.clock.id); G.clock = null; } }
+// Le drapeau tombe : la partie est perdue au temps.
+async function tempsEcoule(g) {
+  if (partie(g) || G.fini) return;
+  G.busy = true;
+  G.temps = true;
+  annulerPromo();
+  cg.set({ movable: { color: undefined, dests: new Map() } });
+  $('#gActions').innerHTML = '';
+  $('#gStep').innerHTML = `<span class="clk urg">⏱ 0 s</span> · ${tr('Temps écoulé !', 'Time is up!')}`;
+  updateBoard();
+  await conclure(0, 0, false, false);
+}
+
+// ---------- Proposer la nulle ----------
+function boutonNulle() {
+  if (G.offre) return;
+  $('#gActions').innerHTML = `<div class="btnRow"><button class="btn dark small" id="gOffre">🤝 ${tr('Proposer la nulle', 'Offer a draw')}</button></div>`;
+  $('#gOffre').addEventListener('click', proposerNulle);
+}
+async function proposerNulle() {
+  if (!G || G.busy || G.offre) return;
+  const g = G;
+  G.offre = true;
+  G.busy = true;
+  pauseClock(false);
+  cg.set({ movable: { color: undefined, dests: new Map() } });
+  const tone = ctx.settings.tone;
+  const A = byLang(DRAW_ADV, DRAW_ADV_EN);
+  const C = byLang(DRAW_COACH, DRAW_COACH_EN);
+  $('#gActions').innerHTML = `<div class="muted" style="padding:8px;text-align:center">${tr('Ton adversaire réfléchit à ta proposition…', 'Your opponent is thinking about your offer…')}</div>`;
+  let winP = 50;
+  try { winP = (await G.pool)[0].win; } catch {}
+  if (partie(g)) return;
+  // Ses chances à lui : un joueur mieux placé, ou plus fort que toi dans une position égale, refuse.
+  const ecartElo = G.opp.elo - monElo(car.tournoi);
+  const accepte = winP >= 58 || (winP >= 42 && ecartElo <= 100);
+  await sleep(1200);
+  if (partie(g)) return;
+  if (accepte) {
+    oppSay(pick(winP >= 58 ? A.ouf : A.ok));
+    G.accepte = true;
+    await sleep(1400);
+    if (partie(g)) return;
+    return conclure(0.5, winP, false, false);
+  }
+  oppSay(pick(winP < 42 ? A.mieux : A.non));
+  coach(tone === 'extreme' ? 'doute' : tone === 'gentil' ? 'content' : 'pensif', pick(C[tone] || C.moqueur), 'nod', true);
+  $('#gActions').innerHTML = '';
+  G.busy = false;
+  libre();
+  pauseClock(true);
 }
 // Rend l'échiquier jouable : tous les coups légaux sont permis.
 function libre() {
@@ -677,7 +870,7 @@ async function coupJoue(from, to) {
   if (p && p.type === 'p' && (to[1] === '8' || to[1] === '1')) {
     G.busy = true;
     promotion = await askPromotion(p.color);
-    if (partie(g)) return;
+    if (partie(g) || G.temps || G.fini) return;
     G.busy = false;
     if (!promotion) { updateBoard(); libre(); return; }
   }
@@ -691,7 +884,8 @@ function classe(p, mv, after, gap = 0, prev = null) {
   if (p.best && mv.promotion && mv.promotion !== 'q') return 'brillant';
   if (p.best && gap >= 15 && !isObvious(mv, prev)) return 'genial';
   if (p.best) return 'meilleur';
-  const l = p.loss;
+  // En blitz, on a moins de temps pour réfléchir : les coups moyens sont jugés moins sévèrement.
+  const l = G && G.blitz ? p.loss / 1.5 : p.loss;
   if (l < 2) return 'excellent';
   if (l < 5) return 'bon';
   if (l < 10) return 'imprecision';
@@ -715,6 +909,7 @@ function preview(uci) {
     $('#gActions').innerHTML = '';
     updateBoard();
     libre();
+    boutonNulle();
   });
 }
 
@@ -732,6 +927,8 @@ async function jugerCoup(fen, uci) {
     const mv = c.move({ from: q.uci.slice(0, 2), to: q.uci.slice(2, 4), promotion: q.uci[4] });
     q.san = mv.san;
     q.cls = classe(q, mv, c, gap, prev);
+    // Une gaffe doit perdre du matériel ou laisser un mat ; sinon c'est au plus une erreur.
+    if ((q.cls === 'gaffe' || q.cls === 'catastrophe') && !(q.mate < 0) && materielPerdu(fen, q.pv || [q.uci]) < 2) q.cls = 'erreur';
   }
   // Pour la revue : les 3 meilleurs coups, et celui du joueur.
   return { p, best: pool[0], cands: pool.filter((q, i) => i < 3 || q === p) };
@@ -740,6 +937,7 @@ async function jugerCoup(fen, uci) {
 async function validate() {
   if (G.busy || !G.sel) return;
   G.busy = true;
+  stopClock();
   const g = G;
   const uci = G.sel;
   $('#gActions').innerHTML = `<div class="muted" style="padding:8px;text-align:center">${tr('Le maître juge ton coup…', 'The master is judging your move…')}</div>`;
@@ -796,8 +994,8 @@ async function advance() {
       if (partie(g)) return;
       return over() ? finishGame() : nextMoment();
     }
-    // L'adversaire répond sérieusement : une erreur se paie.
-    if (!over()) await enginePly(420, 12, 600, tolerance(G.opp.elo));
+    // L'adversaire répond sérieusement : une erreur se paie (en blitz, lui aussi manque de temps).
+    if (!over()) await enginePly(420, 12, 600, tolerance(G.opp.elo) + (G.blitz ? 3 : 0));
     if (partie(g)) return;
     if (G.idx >= G.total || over()) return finishGame();
     await playGap();
@@ -839,7 +1037,7 @@ async function finishGame() {
   // Un adversaire nettement plus fort ne propose pas la nulle : il veut gagner.
   if (score === 0.5 && !c.isGameOver() && !G.refus) {
     const g0 = G;
-    const fort = G.opp.elo - car.elo > 200;
+    const fort = G.opp.elo - monElo(car.tournoi) > 200;
     if (fort) {
       $('#gChoices').innerHTML = '';
       oppSay(pick(byLang(PAS_NULLE, PAS_NULLE_EN)));
@@ -860,12 +1058,20 @@ async function finishGame() {
     }
     G.accepte = true;
   }
-  const before = car.elo;
+  await conclure(score, winP, c.isCheckmate(), c.isDraw());
+}
+
+// Fin de la partie : Elo, scène de fin, bouton du résultat.
+async function conclure(score, winP, mat, nulle) {
+  stopClock();
+  G.busy = true;
+  setEval(winP);
+  const before = monElo(car.tournoi);
   if (G.rival) G.rivalRes = rivalApres(car, score, car.tournoi);
   const delta = endRound(score);
   G.fini = true;
   G.showRes = () => { G.showRes = null; showResult(score, delta, before, winP); };
-  await endScene(score, c.isCheckmate(), c.isDraw());
+  await endScene(score, mat, nulle);
   if (G && G.showRes) $('#gActions').innerHTML = `<button class="btn" id="gRes">${tr('Voir le résultat ▶', 'See the result ▶')}</button>`, $('#gRes').addEventListener('click', () => G.showRes && G.showRes());
 }
 
@@ -999,6 +1205,17 @@ async function endScene(score, mat, nulle) {
   $('#gChoices').innerHTML = '';
   $('#gActions').innerHTML = '';
   const flag = (sel) => { $(sel).insertAdjacentHTML('beforeend', '<span class="flag">🏳️</span>'); };
+  // Blitz : le drapeau est tombé.
+  if (G.temps) {
+    const T = byLang(TEMPS, TEMPS_EN);
+    $('#gStep').textContent = tr('Perdu au temps', 'Lost on time');
+    oppSay(pick(T.adv));
+    coach(tone === 'gentil' ? 'bienveillant' : tone === 'extreme' ? 'furieux' : 'choque', tl(T.coach), 'shake');
+    if (G.rivalRes) { await sleep(2200); if (!G) return; oppSay(G.rivalRes.adv); }
+    if (G.yev) { await sleep(2400); if (!G) return; coach(tone === 'gentil' ? 'bienveillant' : 'fier', tl(byLang(YEV_TXT, YEV_TXT_EN).perd), 'nod'); }
+    await sleep(1400);
+    return;
+  }
   if (G.rivalRes) {
     const rr = G.rivalRes;
     if (score === 1) { if (!mat) flag('#gOpp'); oppSay(rr.adv); coach('pensif', '…', 'tilt', true); await sleep(2200); if (!G) return; coach(tone === 'extreme' ? 'blase' : 'extase', rr.coach, 'jump'); }
@@ -1028,6 +1245,14 @@ async function endScene(score, mat, nulle) {
     if (!G) return;
     coach('sage', tl(FIN.coachNulle), 'nod');
   }
+  // Contre son fils, le coach a forcément son mot à dire.
+  if (G.yev) {
+    await sleep(2000);
+    if (!G) return;
+    const Y = byLang(YEV_TXT, YEV_TXT_EN);
+    const k = score === 1 ? 'gagne' : score === 0 ? 'perd' : 'nulle';
+    coach(score === 1 ? (tone === 'extreme' ? 'furieux' : 'content') : score === 0 ? (tone === 'gentil' ? 'bienveillant' : 'fier') : 'sage', tl(Y[k]), 'nod');
+  }
   await sleep(600);
 }
 
@@ -1041,7 +1266,7 @@ function showResult(score, delta, before, winP) {
   const RS = resultats();
   $('#crText').textContent = pick(RS[key][tone] || RS[key].moqueur);
   const counts = G.log.map((l) => { const K = classInfo(l.cls, tone); return `<span class="s" style="background:${K.color}" title="${esc(K.label)}">${K.sym}</span>`; }).join('');
-  $('#crElo').innerHTML = `<div>${before} → <b>${car.elo}</b> Elo <span class="${delta >= 0 ? 'up' : 'down'}">(${delta >= 0 ? '+' : ''}${delta})</span></div><div class="crMoves">${tr('Tes coups :', 'Your moves:')} ${counts}</div><div class="muted" style="font-size:12.5px">${tr(`Chances de gain finales : ${Math.round(winP)} %`, `Final winning chances: ${Math.round(winP)}%`)}</div>`;
+  $('#crElo').innerHTML = `<div>${before} → <b>${monElo(car.tournoi)}</b> ${G.blitz ? tr('Elo blitz', 'blitz Elo') : 'Elo'} <span class="${delta >= 0 ? 'up' : 'down'}">(${delta >= 0 ? '+' : ''}${delta})</span></div><div class="crMoves">${tr('Tes coups :', 'Your moves:')} ${counts}</div><div class="muted" style="font-size:12.5px">${tr(`Chances de gain finales : ${Math.round(winP)} %`, `Final winning chances: ${Math.round(winP)}%`)}</div>`;
   $('#crReview').style.display = G.log.some((l) => l.fen) ? '' : 'none';
   $('#careerResult').classList.add('on');
   if (score === 1 && tone !== 'serieux') { ctx.confetti(); ctx.sfx.fanfare(); }
@@ -1142,12 +1367,20 @@ function showTrophees() {
     ? l.map((t) => `<div class="resRow"><span style="font-size:20px">${t.emoji}</span><span class="nm">${esc(t.id ? nomT(t) : t.nom)}</span><span class="dl">${esc(t.mois != null ? dateTxt(t.mois) : t.date)}</span></div>`).join('')
     : `<p class="muted">${tr('Pas encore de trophée. Finis sur le podium d\'un tournoi pour en gagner un !', 'No trophies yet. Finish on the podium of a tournament to win one!')}</p>`);
 }
-function showClassement() {
-  const all = [...car.mondial.map((p) => ({ ...p })), { nom: `${car.prenom} ${car.nom}`.trim(), pays: car.pays, elo: car.elo, moi: true }].sort((a, b) => b.elo - a.elo);
-  const myRank = all.findIndex((p) => p.moi) + 1;
-  const rows = all.slice(0, 20).map((p, i) => `<tr class="${p.moi ? 'me' : ''}"><td>${i + 1}</td><td>${drapeau(p.pays)} ${esc(p.nom)}</td><td>${p.elo}</td></tr>`).join('');
-  const mine = myRank > 20 ? `<tr><td colspan="3" style="text-align:center">…</td></tr><tr class="me"><td>${myRank <= 51 ? myRank : '—'}</td><td>${drapeau(car.pays)} ${esc(car.prenom)} ${esc(car.nom)}</td><td>${car.elo}</td></tr>` : '';
-  openSheet(tr('Classement mondial', 'World ranking'), `<table class="sum tourTable"><tr><th>#</th><th style="text-align:left">${tr('Joueur', 'Player')}</th><th>Elo</th></tr>${rows}${mine}</table>`);
+function showClassement(blitz = car.vue === 'blitz') {
+  const moiElo = blitz ? car.blitz : car.elo;
+  const all = [...car.mondial.map((p) => ({ ...p, e: eloDe(p, blitz) })), { nom: `${car.prenom} ${car.nom}`.trim(), pays: car.pays, e: moiElo, moi: true }].sort((a, b) => b.e - a.e || (b.moi ? 1 : 0) - (a.moi ? 1 : 0));
+  const top = all.slice(0, 20);
+  const myRank = rangGlobal(moiElo, blitz);
+  const rows = top.map((p, i) => {
+    const st = starOf(p.nom);
+    return `<tr class="${p.moi ? 'me' : ''}"><td>${i + 1}</td><td>${drapeau(p.pays)} ${esc(p.nom)}${st ? `<div class="rkSur">${guil(L(st.surnom))}</div>` : ''}</td><td>${p.e}</td></tr>`;
+  }).join('');
+  const mine = top.some((p) => p.moi) ? '' : `<tr><td colspan="3" style="text-align:center">…</td></tr><tr class="me"><td>${fmtN(myRank)}</td><td>${drapeau(car.pays)} ${esc(car.prenom)} ${esc(car.nom)}</td><td>${moiElo}</td></tr>`;
+  const tabs = `<div class="hubTabs"><button class="chip ${blitz ? '' : 'on'}" id="rkClassique">♟ ${tr('Classique', 'Classical')}</button><button class="chip ${blitz ? 'on' : ''}" id="rkBlitz">⚡ Blitz</button></div>`;
+  openSheet(blitz ? tr('Classement mondial du blitz', 'World blitz ranking') : tr('Classement mondial', 'World ranking'), `${tabs}<table class="sum tourTable"><tr><th>#</th><th style="text-align:left">${tr('Joueur', 'Player')}</th><th>Elo</th></tr>${rows}${mine}</table>`);
+  $('#rkClassique').addEventListener('click', () => showClassement(false));
+  $('#rkBlitz').addEventListener('click', () => showClassement(true));
 }
 
 export function careerBack() {
@@ -1172,7 +1405,7 @@ export function initCareer(c) {
   $('#btnCareer').addEventListener('click', () => { car = load(); car ? openHub() : openNew(); });
   $('#cnCreate').addEventListener('click', createCareer);
   $('#hubTrophees').addEventListener('click', showTrophees);
-  $('#hubClassement').addEventListener('click', showClassement);
+  $('#hubClassement').addEventListener('click', () => showClassement());
   $('#hubReset').addEventListener('click', () => openSheet(tr('Nouvelle carrière ?', 'New career?'), `<p>${tr('Ta carrière actuelle sera effacée définitivement.', 'Your current career will be permanently deleted.')}</p><button class="btn" id="cResetOk" style="background:#C8453A;color:#fff;box-shadow:0 4px 0 #8E2C2C">${tr('Effacer et recommencer', 'Delete and start over')}</button>`));
   document.addEventListener('click', (e) => {
     if (e.target.id === 'cResetOk') { localStorage.removeItem(KEY); car = null; $('#careerSheet').classList.remove('on'); openNew(); }
@@ -1188,7 +1421,7 @@ export function initCareer(c) {
     $('#careerQuit').classList.remove('on');
     if (G && G.fini) return G.showRes ? G.showRes() : openTour();
     if (!G || !car.tournoi) return openHub();
-    const before = car.elo;
+    const before = monElo(car.tournoi);
     G.busy = true;
     G.quitte = true;
     // Abandon contre le rival : le duel compte comme perdu (article et pique du rival).

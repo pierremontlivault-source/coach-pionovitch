@@ -142,6 +142,24 @@ export function isObvious(mv, prev) {
   return false;
 }
 
+// Matériel (en points) perdu par le camp qui joue dans fen si l'on suit la ligne pv (coups UCI, le nôtre
+// en premier), mesuré après notre dernier coup de la ligne, donc une fois les reprises faites.
+// Infinity si la ligne ne peut pas être jouée (on ne sait pas : on garde alors la note d'origine).
+export function materielPerdu(fen, pv, plies = 7) {
+  let c;
+  try { c = new Chess(fen); } catch { return Infinity; }
+  const moi = c.turn();
+  const bilan = () => c.board().flat().reduce((s, p) => s + (p ? (p.color === moi ? 1 : -1) * VAL[p.type] : 0), 0);
+  const depart = bilan();
+  let perte = Infinity;
+  for (let k = 0; k < Math.min(plies, pv.length); k++) {
+    try { c.move({ from: pv[k].slice(0, 2), to: pv[k].slice(2, 4), promotion: pv[k][4] }); } catch { break; }
+    // On ne mesure qu'après une réponse de l'adversaire et notre reprise (k ≥ 2).
+    if (k >= 2 && k % 2 === 0) perte = depart - bilan();
+  }
+  return perte;
+}
+
 function accuracyOf(loss) {
   return Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
 }
@@ -190,12 +208,16 @@ export function classify(moves, evals) {
       flags.missedMate = mateFor;
       if (['livre', 'meilleur', 'excellent', 'bon'].includes(cls)) cls = 'imprecision';
     }
+    // Une gaffe, c'est un coup qui perd du matériel (au moins la qualité ou une pièce contre un pion)
+    // ou qui laisse un mat. Sinon, même si les chances baissent beaucoup, c'est au plus une erreur.
+    if ((cls === 'gaffe' || cls === 'catastrophe') && !(mateAfter != null && mateAfter < 0)
+      && materielPerdu(mv.before, [uci, ...(nxt.pv || [])]) < 2) cls = 'erreur';
     const prev = out[i - 1];
-    if (prev && ['gaffe', 'erreur', 'catastrophe'].includes(prev.cls) && loss >= 8) {
+    if (prev && prev.loss >= 10 && loss >= 8) {
       // L'adversaire venait de faire une faute. Si on ne l'a pas punie mais sans se mettre en danger
-      // (pas plus mal qu'avant son cadeau), c'est une occasion manquée, pas une erreur ni une gaffe.
+      // (pas nettement plus mal qu'avant son cadeau), c'est une occasion manquée, pas une erreur ni une gaffe.
       const avantCadeau = w ? evals[i - 1].win : 100 - evals[i - 1].win;
-      if (['erreur', 'gaffe', 'catastrophe'].includes(cls) && after >= avantCadeau - 5) { cls = 'imprecision'; flags.manque = true; }
+      if (['erreur', 'gaffe', 'catastrophe'].includes(cls) && after >= avantCadeau - 10) { cls = 'imprecision'; flags.manque = true; }
       else flags.cadeauRate = true;
     }
     out.push({ cls, loss, acc: accuracyOf(loss), flags, best: frSan(pos.bestSan), bestUci: pos.best });

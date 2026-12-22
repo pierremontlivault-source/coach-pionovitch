@@ -6,7 +6,7 @@
 import { Chess } from 'chess.js';
 import { Chessground } from 'chessground';
 import { classInfo, moveExpr, moveLine, pickFresh, verdict } from './coach.js';
-import { VAL, frSan, isObvious, isSacrifice, uciToSan, winWhite } from './analysis.js';
+import { VAL, frSan, isObvious, isSacrifice, materielPerdu, uciToSan, winWhite } from './analysis.js';
 import { explain } from './explain.js';
 import { byLang, isEn, tr } from './i18n.js';
 import { VarChess, depart960, roquesDe, RESERVE, ORDRE_PIECES, casesPosables, posable, fenPlacement, posePc, pieceImposee } from './varchess.js';
@@ -556,7 +556,9 @@ async function judge(fen, m, gen) {
   else cls = 'catastrophe';
   const flags = {};
   // L'ordinateur venait de faire une faute : ne pas en profiter, sans se mettre en danger, n'est qu'une occasion manquée.
-  if (G.lastWin != null && pre.win - G.lastWin >= 10 && ['erreur', 'gaffe', 'catastrophe'].includes(cls) && win >= G.lastWin - 5) { cls = 'imprecision'; flags.manque = true; }
+  // Une gaffe doit perdre du matériel (qualité ou plus) ou laisser un mat ; sinon c'est au plus une erreur.
+  if ((cls === 'gaffe' || cls === 'catastrophe') && !(mate < 0) && materielPerdu(fen, pv) < 2) cls = 'erreur';
+  if (G.lastWin != null && pre.win - G.lastWin >= 10 && ['erreur', 'gaffe', 'catastrophe'].includes(cls) && win >= G.lastWin - 10) { cls = 'imprecision'; flags.manque = true; }
   G.lastWin = win;
   if (pre.mate > 0 && pre.mate <= 3 && !(mate > 0) && cls !== 'mat') {
     flags.missedMate = pre.mate;

@@ -251,7 +251,8 @@ async function startAnalysis(pgn, userColor) {
     const game = {
       pgn, userColor, white: nm(h.White, tr('Blancs', 'White')), black: nm(h.Black, tr('Noirs', 'Black')), result: h.Result || '*',
       date: h.Date && !h.Date.startsWith('?') ? h.Date.replace(/\.\?\?/g, '').split('.').reverse().join('/') : fmtDate(Date.now()),
-      evals: evals.map(({ pv, ...rest }) => rest),
+      // On garde le début de la ligne du moteur : il sert à voir si un coup perd du matériel (gaffe).
+      evals: evals.map(({ pv, ...rest }) => (pv && pv.length ? { ...rest, pv: pv.slice(0, 6) } : rest)),
     };
     openGame(game, parsed);
     saveHistory(game);

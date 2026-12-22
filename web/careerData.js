@@ -37,7 +37,39 @@ export const PAYS = [
   ['BR', 'Brésil', '🇧🇷', 'am'], ['AR', 'Argentine', '🇦🇷', 'am'], ['MX', 'Mexique', '🇲🇽', 'am'],
   ['IN', 'Inde', '🇮🇳', 'as'], ['CN', 'Chine', '🇨🇳', 'as'], ['JP', 'Japon', '🇯🇵', 'as'],
   ['VN', 'Viêt Nam', '🇻🇳', 'as'], ['AU', 'Australie', '🇦🇺', 'as'], ['EG', 'Égypte', '🇪🇬', 'af'],
+  ['RU', 'Russie', '🇷🇺', 'eu'], ['AM', 'Arménie', '🇦🇲', 'eu'], ['HU', 'Hongrie', '🇭🇺', 'eu'], ['UZ', 'Ouzbékistan', '🇺🇿', 'as'],
 ];
+
+// Les 20 stars du classement mondial (joueurs inventés). elo = classique, blitz = Elo en blitz.
+// [français, anglais] pour le surnom, le style, la présentation et ce qu'ils disent avant la partie.
+export const STARS = [
+  { nom: 'Sven Holmgaard', pays: 'NO', elo: 2835, blitz: 2870, surnom: ['Le Glacier', 'The Glacier'], style: ['Calme, presque jamais d\'erreur', 'Calm, almost never makes a mistake'], phrase: ['Il n\'a pas perdu une partie depuis deux ans.', 'He has not lost a game in two years.'], dit: ['Bonne chance. Tu en auras besoin.', 'Good luck. You will need it.'] },
+  { nom: 'Tyler Brooks', pays: 'US', elo: 2812, blitz: 2895, surnom: ['L\'Éclair', 'Lightning'], style: ['Roi du blitz, joue très vite', 'King of blitz, plays very fast'], phrase: ['Il joue ses coups avant même que tu aies fini les tiens.', 'He plays his moves before you have finished yours.'], dit: ['On se dépêche ? J\'ai un autre tournoi après.', 'Shall we hurry? I have another tournament after this.'] },
+  { nom: 'Rohan Deshpande', pays: 'IN', elo: 2798, blitz: 2858, surnom: ['Le Prodige', 'The Prodigy'], style: ['17 ans, progresse à chaque tournoi', '17 years old, better at every tournament'], phrase: ['17 ans, et déjà la terreur des champions.', '17 years old, and already every champion\'s nightmare.'], dit: ['Mon entraîneur dit que tu es fort. On va vérifier.', 'My coach says you are strong. Let\'s check.'] },
+  { nom: 'Théo Marchetti', pays: 'FR', elo: 2790, blitz: 2826, surnom: ['Le Panache', 'Panache'], style: ['Sacrifie des pièces pour le spectacle', 'Sacrifices pieces for the show'], phrase: ['Il préfère perdre avec style que gagner sans.', 'He would rather lose with style than win without it.'], dit: ['J\'espère que tu aimes les sacrifices.', 'I hope you like sacrifices.'] },
+  { nom: 'Ethan Callahan', pays: 'US', elo: 2781, blitz: 2790, surnom: ['Le Professeur', 'The Professor'], style: ['Connaît toutes les ouvertures par cœur', 'Knows every opening by heart'], phrase: ['Il connaît chaque ouverture jusqu\'au 25ᵉ coup.', 'He knows every opening up to move 25.'], dit: ['J\'ai préparé cette partie toute la nuit.', 'I prepared for this game all night.'] },
+  { nom: 'Karthik Iyer', pays: 'IN', elo: 2774, blitz: 2785, surnom: ['L\'Ordinateur', 'The Computer'], style: ['Précis comme une machine', 'Precise like a machine'], phrase: ['Il calcule plus vite qu\'il ne cligne des yeux.', 'He calculates faster than he blinks.'], dit: ['Calcul en cours… Bonne partie.', 'Calculating… Have a good game.'] },
+  { nom: 'Dmitri Volkonov', pays: 'RU', elo: 2768, blitz: 2741, surnom: ['Le Mur', 'The Wall'], style: ['Défend tout, n\'abandonne jamais', 'Defends everything, never gives up'], phrase: ['Pour le battre, il faut lui prendre ses pièces une par une.', 'To beat him, you must take his pieces one by one.'], dit: ['Attaque autant que tu veux. Je ne bougerai pas.', 'Attack all you like. I will not move.'] },
+  { nom: 'Lars van Dijkhuis', pays: 'NL', elo: 2761, blitz: 2720, surnom: ['Le Stratège', 'The Strategist'], style: ['Gagne lentement, case après case', 'Wins slowly, square by square'], phrase: ['Il gagne sans que personne ne comprenne comment.', 'He wins without anyone understanding how.'], dit: ['Prends ton temps. Moi, j\'ai tout mon temps.', 'Take your time. I have all the time in the world.'] },
+  { nom: 'Bastien Renaud', pays: 'FR', elo: 2755, blitz: 2818, surnom: ['Le Lion', 'The Lion'], style: ['Attaque le roi dès le début', 'Attacks the king from the start'], phrase: ['Dès le 10ᵉ coup, il vise ton roi.', 'By move 10, he is going after your king.'], dit: ['Ton roi a intérêt à bien se cacher.', 'Your king had better hide well.'] },
+  { nom: 'Timur Rashidov', pays: 'UZ', elo: 2749, blitz: 2840, surnom: ['La Comète', 'The Comet'], style: ['Monte très vite au classement', 'Climbing the rankings very fast'], phrase: ['Inconnu il y a deux ans, dans le top 10 aujourd\'hui.', 'Unknown two years ago, top 10 today.'], dit: ['Je monte. Et tu es sur mon chemin.', 'I am climbing. And you are in my way.'] },
+  { nom: 'Siddharth Rao', pays: 'IN', elo: 2742, blitz: 2752, surnom: ['Le Rêveur', 'The Dreamer'], style: ['Coups bizarres, mais dangereux', 'Strange moves, but dangerous'], phrase: ['Ses coups bizarres finissent toujours par marcher.', 'His strange moves always end up working.'], dit: ['Ne cherche pas à comprendre mes coups. Moi non plus.', 'Don\'t try to understand my moves. Neither do I.'] },
+  { nom: 'Matthias Brenner', pays: 'DE', elo: 2736, blitz: 2696, surnom: ['L\'Ingénieur', 'The Engineer'], style: ['Prépare tout, déteste les surprises', 'Prepares everything, hates surprises'], phrase: ['Chaque coup est préparé, mesuré, vérifié.', 'Every move is prepared, measured, checked.'], dit: ['J\'ai analysé tes 50 dernières parties.', 'I have analysed your last 50 games.'] },
+  { nom: 'Zhou Hanwen', pays: 'CN', elo: 2729, blitz: 2702, surnom: ['La Patience', 'Patience'], style: ['Peut réfléchir une heure sur un coup', 'Can think for an hour on one move'], phrase: ['Il peut réfléchir une heure sur un seul coup.', 'He can think for an hour on a single move.'], dit: ['Rien ne presse.', 'There is no hurry.'] },
+  { nom: 'Connor Walsh', pays: 'US', elo: 2723, blitz: 2805, surnom: ['Le Showman', 'The Showman'], style: ['Adore la presse et les caméras', 'Loves the press and the cameras'], phrase: ['Il salue les caméras avant chaque coup.', 'He waves at the cameras before every move.'], dit: ['Souris, on est filmés !', 'Smile, we are on camera!'] },
+  { nom: 'Aram Hovsepyan', pays: 'AM', elo: 2716, blitz: 2688, surnom: ['Le Vétéran', 'The Veteran'], style: ['42 ans, a tout vu, tout joué', '42 years old, has seen and played it all'], phrase: ['42 ans, et toujours là. Il a battu trois générations de champions.', '42 and still here. He has beaten three generations of champions.'], dit: ['J\'ai déjà joué contre ton entraîneur, tu sais.', 'I have played against your coach before, you know.'] },
+  { nom: 'Pavel Gromkov', pays: 'RU', elo: 2710, blitz: 2733, surnom: ['Le Piège', 'The Trap'], style: ['Fait semblant d\'être en difficulté', 'Pretends to be in trouble'], phrase: ['Quand il a l\'air perdu, c\'est là qu\'il est dangereux.', 'When he looks lost, that is when he is dangerous.'], dit: ['Je suis un peu fatigué aujourd\'hui…', 'I am a bit tired today…'] },
+  { nom: 'Bence Horváth', pays: 'HU', elo: 2703, blitz: 2709, surnom: ['La Tempête', 'The Storm'], style: ['Très fort en fin de partie', 'Very strong in the endgame'], phrase: ['Ne va jamais en finale contre lui.', 'Never go into an endgame against him.'], dit: ['On verra qui tient le plus longtemps.', 'We will see who lasts the longest.'] },
+  { nom: 'Álvaro Ferrer', pays: 'ES', elo: 2697, blitz: 2772, surnom: ['Le Torero', 'The Toreador'], style: ['Provoque l\'adversaire, puis l\'esquive', 'Provokes you, then dodges'], phrase: ['Il provoque, puis il esquive au dernier moment.', 'He provokes you, then dodges at the last moment.'], dit: ['¡Olé! Viens donc m\'attaquer.', '¡Olé! Come and attack me.'] },
+  { nom: 'Oskar Nowicki', pays: 'PL', elo: 2690, blitz: 2715, surnom: ['Le Bûcheron', 'The Lumberjack'], style: ['Échange toutes les pièces', 'Trades off every piece'], phrase: ['Il échange tout, jusqu\'à ce qu\'il ne reste que les rois.', 'He trades everything until only the kings are left.'], dit: ['On simplifie ? J\'adore simplifier.', 'Shall we simplify? I love simplifying.'] },
+  { nom: 'Martín Ibarra', pays: 'AR', elo: 2684, blitz: 2760, surnom: ['Le Tango', 'The Tango'], style: ['Joue des ouvertures que personne ne connaît', 'Plays openings nobody knows'], phrase: ['Ses ouvertures ne sont dans aucun livre.', 'His openings are in no book.'], dit: ['Tu connais cette ouverture ? Moi non plus.', 'Do you know this opening? Neither do I.'] },
+];
+
+// Le fils du coach : il apparaît dans les tournois à partir de 2200 Elo.
+export const YEV = {
+  nom: 'Yevgueni Pionovitch', pays: 'RU', surnom: ['Le Fils du Maître', 'The Master\'s Son'],
+  phrase: ['Le fils de ton entraîneur. Il connaît toutes ses méthodes.', 'Your coach\'s son. He knows all his methods.'],
+};
 
 export const CONTINENTS = {
   eu: "Championnat d'Europe", am: 'Championnat des Amériques', af: "Championnat d'Afrique", as: "Championnat d'Asie-Océanie",
@@ -77,6 +109,13 @@ export const TOURNOIS = [
   { id: 'grand-prix', tier: 3, nom: 'Grand Prix mondial', emoji: '💎', rondes: 7, elo: [2620, 2790], K: 24, type: 'Majeur', qualif: 'candidats' },
   { id: 'candidats', tier: 4, nom: 'Tournoi des Candidats', emoji: '⚔️', rondes: 7, elo: [2690, 2810], K: 20, besoin: 'candidats', type: 'Mondial', qualif: 'mondial' },
   { id: 'mondial', tier: 4, nom: 'Championnat du monde', emoji: '🌟', rondes: 5, match: true, K: 20, besoin: 'mondial', type: 'Mondial' },
+  // Blitz : 15 secondes par coup à jouer, classement Elo séparé.
+  { id: 'blitz-club', blitz: true, tier: 0, nom: 'Blitz du club', emoji: '⚡', rondes: 5, elo: [800, 1250], K: 32, type: 'Club' },
+  { id: 'blitz-open', blitz: true, tier: 1, nom: 'Open blitz', emoji: '⏱️', rondes: 7, elo: [1250, 1850], K: 32, type: 'Mineur' },
+  { id: 'blitz-national', blitz: true, tier: 1, nom: 'Championnat national de blitz', emoji: '🏆', rondes: 7, elo: [1750, 2300], K: 36, type: 'Majeur' },
+  { id: 'blitz-inter', blitz: true, tier: 2, nom: 'Blitz international', emoji: '✈️', rondes: 7, elo: [2200, 2600], K: 24, type: 'Majeur' },
+  { id: 'blitz-elite', blitz: true, tier: 3, nom: 'Blitz des champions', emoji: '💎', rondes: 7, elo: [2550, 2800], K: 20, type: 'Majeur' },
+  { id: 'blitz-mondial', blitz: true, tier: 4, nom: 'Championnat du monde de blitz', emoji: '🌟', rondes: 7, elo: [2680, 2900], K: 20, type: 'Mondial', minBlitz: 2450 },
 ];
 
 // moments = nombre de coups que le joueur joue lui-même dans une partie accélérée.
@@ -151,6 +190,7 @@ const PAYS_EN = {
   FR: 'France', BE: 'Belgium', CH: 'Switzerland', CA: 'Canada', MA: 'Morocco', DZ: 'Algeria', TN: 'Tunisia', SN: 'Senegal', CI: 'Ivory Coast',
   ES: 'Spain', IT: 'Italy', DE: 'Germany', GB: 'United Kingdom', PT: 'Portugal', NL: 'Netherlands', NO: 'Norway', PL: 'Poland', US: 'United States',
   BR: 'Brazil', AR: 'Argentina', MX: 'Mexico', IN: 'India', CN: 'China', JP: 'Japan', VN: 'Vietnam', AU: 'Australia', EG: 'Egypt',
+  RU: 'Russia', AM: 'Armenia', HU: 'Hungary', UZ: 'Uzbekistan',
 };
 export const paysNom = (p) => (isEn() ? PAYS_EN[p[0]] || p[1] : p[1]);
 
@@ -161,6 +201,8 @@ const TOURNOIS_EN = {
   'club-interne': 'Club Championship', 'club-coupe': 'Club Cup', 'open-mineur': 'Minor Open', 'champ-national': 'National Championship',
   'open-majeur': 'International Open', 'inter-mineur': 'International Tournament B', 'inter-majeur': 'Masters Tournament',
   continental: '{continent}', 'grand-prix': 'World Grand Prix', candidats: 'Candidates Tournament', mondial: 'World Championship',
+  'blitz-club': 'Club Blitz', 'blitz-open': 'Blitz Open', 'blitz-national': 'National Blitz Championship', 'blitz-inter': 'International Blitz',
+  'blitz-elite': 'Champions Blitz', 'blitz-mondial': 'World Blitz Championship',
 };
 export const tournoiNomBrut = (def) => (isEn() ? TOURNOIS_EN[def.id] || def.nom : def.nom);
 const TYPES_EN = { Club: 'Club', Mineur: 'Minor', Majeur: 'Major', Continental: 'Continental', Mondial: 'World' };
