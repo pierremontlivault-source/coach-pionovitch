@@ -4,7 +4,7 @@
 //   (badge, explication « Pourquoi ? », indice, reprise du coup) ;
 // - contre un ami en ligne (online.js).
 import { Chess } from 'chess.js';
-import { Chessground } from 'chessground';
+import { Chessground } from './board.js';
 import { classInfo, moveExpr, moveLine, pickFresh, verdict } from './coach.js';
 import { VAL, frSan, isObvious, isSacrifice, materielPerdu, uciToSan, winWhite } from './analysis.js';
 import { explain } from './explain.js';

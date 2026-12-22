@@ -1,5 +1,5 @@
 // Jeux : le tour du cavalier (5×5 à 8×8) et les battles (échecs sans roi, niveaux de plus en plus durs).
-import { Chessground } from 'chessground';
+import { Chessground } from './board.js';
 import { pickFresh } from './coach.js';
 import { isEn, tr } from './i18n.js';
 import { NIVEAUX_B, plateau, genMoves, make, etat, meilleurCoup, etoiles, fenDe, sqName, sqIdx, mFrom, mTo } from './battle.js';

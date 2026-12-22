@@ -2,7 +2,7 @@
 // puis s'entraîner à la rejouer de mémoire (l'adversaire joue les coups de la ligne).
 // Progrès : ★ ouverture découverte, ★★ une ligne maîtrisée sans faute, ★★★ toutes les lignes maîtrisées.
 import { Chess } from 'chess.js';
-import { Chessground } from 'chessground';
+import { Chessground } from './board.js';
 import { pickFresh } from './coach.js';
 import { frSan } from './analysis.js';
 import { byLang, isEn, tr } from './i18n.js';

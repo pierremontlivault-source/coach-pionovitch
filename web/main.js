@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js';
-import { Chessground } from 'chessground';
+import { Chessground } from './board.js';
 import { CLASSES, classInfo, coachSVG, moveExpr, moveLine, specialLine, verdict } from './coach.js';
 import { confetti, darkness, fireworks, setSound, sfx } from './effects.js';
 import { Engine } from './engine.js';

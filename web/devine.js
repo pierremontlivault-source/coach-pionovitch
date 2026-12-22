@@ -1,7 +1,7 @@
 // Jeu « Devine le Elo » : on regarde une vraie partie (base Lichess, CC0, sans pseudos)
 // et on devine le niveau moyen des deux joueurs. Une série = 5 parties, 100 points chacune.
 import { Chess } from 'chess.js';
-import { Chessground } from 'chessground';
+import { Chessground } from './board.js';
 import { frSan } from './analysis.js';
 import { pickFresh } from './coach.js';
 import { isEn, tr } from './i18n.js';

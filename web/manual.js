@@ -3,7 +3,7 @@
 // - #posEdit  : on compose une position (palette de pièces, trait, roques, FEN) ;
 // - #posView  : les 3 meilleurs coups de la position ; on peut jouer des coups pour explorer la suite.
 import { Chess } from 'chess.js';
-import { Chessground } from 'chessground';
+import { Chessground } from './board.js';
 import { evalText, frSan, winWhite } from './analysis.js';
 import { pickFresh } from './coach.js';
 import { explain, lineText, playLine } from './explain.js';

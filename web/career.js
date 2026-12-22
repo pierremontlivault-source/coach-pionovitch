@@ -1,7 +1,7 @@
 // Mode carrière : créer son joueur, enchaîner les tournois (club → mondial),
 // jouer soi-même les coups importants de parties accélérées, viser la place de n°1 mondial.
 import { Chess } from 'chess.js';
-import { Chessground } from 'chessground';
+import { Chessground } from './board.js';
 import { classInfo, coachSVG, moveExpr, moveLine, pickFresh } from './coach.js';
 import { afterTournoi, avatarFromName, closeNews, ensureStory, initStory, newsOpen, playInbox, pressOpen, pressePour, rivalApres, rivalAvant, rivalHubLine, rivalJoue, runPress } from './story.js';
 import { VAL, frSan, isObvious, isSacrifice, materielPerdu, winWhite } from './analysis.js';

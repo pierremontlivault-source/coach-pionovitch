@@ -3,7 +3,7 @@
 // ensuite le joueur doit trouver chacun de ses coups (le dernier peut être n'importe quel mat).
 // Classement du joueur (type Elo), série, record ; modes : suivant (adapté au niveau), thème, problème du jour.
 import { Chess } from 'chess.js';
-import { Chessground } from 'chessground';
+import { Chessground } from './board.js';
 import { pickFresh } from './coach.js';
 import { frSan } from './analysis.js';
 import { byLang, isEn, tr } from './i18n.js';

@@ -3,7 +3,7 @@
 // contre l'ordinateur, à deux sur le même téléphone ou en ligne ; les jeux (cavalier, battles) sont dans games.js.
 import { NIVEAUX, playApi } from './play.js';
 import { pickFresh } from './coach.js';
-import { Chessground } from 'chessground';
+import { Chessground } from './board.js';
 import { DEPART, HANDICAPS, ajouter, compter, enlever, erreurPosition, fenHandicap } from './departs.js';
 import { isEn, tr } from './i18n.js';
 
